@@ -44,7 +44,7 @@ function generateTurnSummary(turnHoursData) {
     }
 
     if (hasThunder) {
-        cloudText += ' ⚡';
+        cloudText += ' com trovoadas';
     }
 
     lines.push(cloudText);
@@ -267,17 +267,17 @@ export function renderForecast(data, cityName) {
 
         if (isToday) {
             detailsContentArea.style.display = 'grid';
-            detailsToggleBtn.textContent = 'Menos detalhes ▴';
+            detailsToggleBtn.textContent = 'Esconder detalhes ▴';
         } else {
             detailsContentArea.style.display = 'none';
-            detailsToggleBtn.textContent = 'Mais detalhes ▾';
+            detailsToggleBtn.textContent = 'Mostrar detalhes ▾';
         }
 
         const turns = [
-            { label: 'Madrugada (0h - 6h)', hours: [0, 1, 2, 3, 4, 5] },
-            { label: 'Manhã (6h - 12h)', hours: [6, 7, 8, 9, 10, 11] },
-            { label: 'Tarde (12h - 18h)', hours: [12, 13, 14, 15, 16, 17] },
-            { label: 'Noite (18h - 00h)', hours: [18, 19, 20, 21, 22, 23] }
+            { label: '0h - 6h', hours: [0, 1, 2, 3, 4, 5] },
+            { label: '6h - 12h', hours: [6, 7, 8, 9, 10, 11] },
+            { label: '12h - 18h', hours: [12, 13, 14, 15, 16, 17] },
+            { label: '18h - 00h', hours: [18, 19, 20, 21, 22, 23] }
         ];
 
         turns.forEach(turn => {
@@ -318,7 +318,7 @@ export function renderForecast(data, cityName) {
         detailsToggleBtn.addEventListener('click', () => {
             const isHidden = detailsContentArea.style.display === 'none';
             detailsContentArea.style.display = isHidden ? 'grid' : 'none';
-            detailsToggleBtn.textContent = isHidden ? 'Menos detalhes ▴' : 'Mais detalhes ▾';
+            detailsToggleBtn.textContent = isHidden ? 'Esconder detalhes ▴' : 'Mostrar detalhes ▾';
         });
 
         footerBase.appendChild(detailsToggleBtn);
