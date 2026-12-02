@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Previsão Hora a Hora - ECMWF IFS</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Google+Sans:ital,opsz,wght@0,17..18,400..700;1,17..18,400..700&display=swap');
+
+    :root {
+      --bg-color: #f4f6f9;
+      --card-bg: #ffffff;
+      --text-main: #1e293b;
+      --text-muted: #64748b;
+      --primary: #0f172a;
+      --accent: #2563eb;
+      --border: #e2e8f0;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: "Google Sans", sans-serif;
+    }
+
+    body {
+      background-color: var(--bg-color);
+      color: var(--text-main);
+      padding: 0 16px 28px 16px;
+      line-height: 1.5;
+    }
+
+    /* Header preso no topo */
+    .sticky-header {
+      background-color: rgba(248, 250, 252, 0.96);
+      backdrop-filter: blur(6px);
+      border-bottom: 1px solid var(--border);
+      box-shadow: 0 2px 8px rgba(15, 23, 42, 0.06);
+      margin: 0 -16px 20px -16px;
+      padding: 14px 20px;
+    }
+
+    .sticky-header-inner {
+      max-width: 720px;
+      margin: 0 auto;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+
+    .sticky-header h1 {
+      font-size: 1.2rem;
+      color: var(--primary);
+    }
+
+    .sticky-header p {
+      font-size: 0.86rem;
+      color: var(--text-muted);
+      margin-top: 2px;
+    }
+
+    .back-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background-color: var(--card-bg);
+      color: var(--primary);
+      text-decoration: none;
+      font-size: 0.88rem;
+      font-weight: 600;
+      white-space: nowrap;
+      transition: all 0.15s ease;
+    }
+
+    .back-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background-color: #f1f5f9;
+    }
+
+    .page {
+      max-width: 720px;
+      margin: 0 auto;
+      background: var(--card-bg);
+      border-radius: 12px;
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+      overflow: hidden;
+    }
+
+    /* Barra de botões de intervalos de 6h */
+    .slot-bar {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+      padding: 14px 22px;
+      background-color: #f8fafc;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .slot-btn {
+      padding: 9px 10px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background-color: var(--card-bg);
+      color: var(--text-main);
+      font-size: 0.86rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      text-align: center;
+    }
+
+    .slot-btn:hover {
+      border-color: var(--accent);
+      color: var(--accent);
+      background-color: #eff6ff;
+    }
+
+    .slot-btn.active {
+      background-color: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .hours-list {
+      padding: 18px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .hour-card {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px 18px;
+      background-color: #ffffff;
+    }
+
+    /* Hora + rótulo de nebulosidade juntos à esquerda */
+    .hour-lead {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .hour-time {
+      font-size: 1.05rem;
+      font-weight: 700;
+      color: var(--primary);
+      min-width: 52px;
+    }
+
+    .hour-cloud-badge {
+      padding: 4px 10px;
+      border-radius: 6px;
+      font-size: 0.82rem;
+      text-align: center;
+    }
+
+    .cloud-clear { background-color: #d1e8ff; color: #000000; font-weight: 600; }
+    .cloud-light { background-color: #ebebeb; color: #000000; font-weight: 600; }
+    .cloud-medium, .cloud-dark { background-color: #5c5c5c; color: white; font-weight: 600; }
+
+    .hour-metrics {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      font-size: 0.9rem;
+    }
+
+    .metric-item {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .metric-label {
+      font-size: 0.72rem;
+      color: var(--text-muted);
+      text-transform: uppercase;
+      letter-spacing: 0.02em;
+    }
+
+    .metric-val {
+      font-weight: 600;
+      color: var(--text-main);
+    }
+
+    .metric-val.rain {
+      color: #1d4ed8;
+    }
+
+    .empty-msg {
+      text-align: center;
+      color: var(--text-muted);
+      padding: 28px 16px;
+    }
+
+    @media (max-width: 520px) {
+      .slot-bar {
+        grid-template-columns: repeat(2, 1fr);
+        padding: 12px 16px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <header class="sticky-header">
+    <div class="sticky-header-inner">
+      <div>
+        <h1 id="pageTitle">Previsão Hora a Hora</h1>
+        <p id="pageSubtitle">Carregando dados...</p>
+      </div>
+      <a href="index.html" class="back-btn">&larr; Voltar</a>
+    </div>
+  </header>
+
+  <main class="page">
+    <nav id="slotBar" class="slot-bar" aria-label="Intervalos de 6 horas">
+      <button type="button" class="slot-btn active" data-slot="0">0h</button>
+      <button type="button" class="slot-btn" data-slot="6">6h</button>
+      <button type="button" class="slot-btn" data-slot="12">12h</button>
+      <button type="button" class="slot-btn" data-slot="18">18h</button>
+    </nav>
+    <section id="hoursList" class="hours-list"></section>
+  </main>
+
+  <script>
+    const SLOT_RANGES = {
+      0: { start: 0, end: 5 },
+      6: { start: 6, end: 11 },
+      12: { start: 12, end: 17 },
+      18: { start: 18, end: 23 }
+    };
+
+    let currentHoursList = [];
+    let currentSlot = 0;
+
+    function isThunderstormCode(code) {
+      return code === 95 || code === 96 || code === 99;
+    }
+
+    function getCloudInfo(percent, hasThunderstorm = false) {
+      let result;
+      if (percent <= 15) result = { label: "Poucas nuvens", className: "cloud-clear" };
+      else if (percent <= 45) result = { label: "Algumas nuvens", className: "cloud-light" };
+      else if (percent <= 75) result = { label: "Muitas nuvens", className: "cloud-medium" };
+      else result = { label: "Nublado", className: "cloud-dark" };
+
+      if (hasThunderstorm) {
+        result.label += " com trovoadas";
+      }
+      return result;
+    }
+
+    function setActiveSlotButton(slot) {
+      const buttons = document.querySelectorAll("#slotBar .slot-btn");
+      buttons.forEach((btn) => {
+        btn.classList.toggle("active", Number(btn.dataset.slot) === slot);
+      });
+    }
+
+    function renderHoursForSlot(slot) {
+      currentSlot = slot;
+      setActiveSlotButton(slot);
+
+      const listEl = document.getElementById("hoursList");
+      listEl.innerHTML = "";
+
+      const range = SLOT_RANGES[slot] || SLOT_RANGES[0];
+      const filtered = currentHoursList.filter(
+        (h) => Number(h.hour) >= range.start && Number(h.hour) <= range.end
+      );
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<p class="empty-msg">Dados horários indisponíveis para este intervalo.</p>`;
+        return;
+      }
+
+      filtered.forEach((h) => {
+        const card = document.createElement("div");
+        card.className = "hour-card";
+
+        const timeStr = `${String(h.hour).padStart(2, "0")}:00`;
+        const tempStr = h.temp !== null && h.temp !== undefined ? `${Math.round(h.temp)}°C` : "--";
+        const rainStr = h.precip !== null && h.precip !== undefined ? `${h.precip.toFixed(1)} mm` : "0.0 mm";
+        const gustStr = h.gusts !== null && h.gusts !== undefined ? `${Math.round(h.gusts)} km/h` : "--";
+        const hasThunder = h.hasThunderstorm ?? isThunderstormCode(h.weatherCode);
+        const cloudInfo = getCloudInfo(h.cloud ?? 0, hasThunder);
+
+        const leadDiv = document.createElement("div");
+        leadDiv.className = "hour-lead";
+
+        const timeDiv = document.createElement("div");
+        timeDiv.className = "hour-time";
+        timeDiv.textContent = timeStr;
+
+        const badgeDiv = document.createElement("div");
+        badgeDiv.className = `hour-cloud-badge ${cloudInfo.className}`;
+        badgeDiv.textContent = cloudInfo.label;
+
+        leadDiv.appendChild(timeDiv);
+        leadDiv.appendChild(badgeDiv);
+
+        const metricsDiv = document.createElement("div");
+        metricsDiv.className = "hour-metrics";
+
+        const makeMetric = (label, val, extraClass = "") => {
+          const item = document.createElement("div");
+          item.className = "metric-item";
+
+          const lbl = document.createElement("span");
+          lbl.className = "metric-label";
+          lbl.textContent = label;
+
+          const v = document.createElement("span");
+          v.className = `metric-val ${extraClass}`.trim();
+          v.textContent = val;
+
+          item.appendChild(lbl);
+          item.appendChild(v);
+          return item;
+        };
+
+        metricsDiv.appendChild(makeMetric("Temperatura", tempStr));
+        metricsDiv.appendChild(makeMetric("Chuva", rainStr, "rain"));
+        metricsDiv.appendChild(makeMetric("Rajadas de vento", gustStr));
+
+        card.appendChild(leadDiv);
+        card.appendChild(metricsDiv);
+        listEl.appendChild(card);
+      });
+    }
+
+    function initSlotButtons() {
+      const buttons = document.querySelectorAll("#slotBar .slot-btn");
+      buttons.forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const slot = Number(btn.dataset.slot);
+          renderHoursForSlot(slot);
+        });
+      });
+    }
+
+    function renderHourlyPage() {
+      initSlotButtons();
+
+      const params = new URLSearchParams(window.location.search);
+      const tabId = params.get("id");
+      const titleEl = document.getElementById("pageTitle");
+      const subtitleEl = document.getElementById("pageSubtitle");
+      const listEl = document.getElementById("hoursList");
+      const slotBar = document.getElementById("slotBar");
+
+      if (!tabId) {
+        slotBar.style.display = "none";
+        subtitleEl.textContent = "Nenhum dia selecionado.";
+        listEl.innerHTML = `<p class="empty-msg">Abra esta página clicando em um dia na tabela principal.</p>`;
+        return;
+      }
+
+      let payload = null;
+      try {
+        const raw = localStorage.getItem(tabId);
+        payload = raw ? JSON.parse(raw) : null;
+      } catch (e) {
+        payload = null;
+      }
+
+      if (!payload || !Array.isArray(payload.hoursList)) {
+        slotBar.style.display = "none";
+        subtitleEl.textContent = "Dados não encontrados ou expirados.";
+        listEl.innerHTML = `<p class="empty-msg">Não foi possível localizar os dados horários deste dia.</p>`;
+        return;
+      }
+
+      document.title = `${payload.dateLabel} - ${payload.cityName}`;
+      titleEl.textContent = payload.dateLabel;
+      subtitleEl.textContent = `${payload.cityName} • Detalhamento hora a hora (ECMWF IFS)`;
+
+      if (payload.hoursList.length === 0) {
+        slotBar.style.display = "none";
+        listEl.innerHTML = `<p class="empty-msg">Dados horários indisponíveis para este dia.</p>`;
+        return;
+      }
+
+      currentHoursList = payload.hoursList;
+      renderHoursForSlot(currentSlot);
+    }
+
+    window.addEventListener("DOMContentLoaded", renderHourlyPage);
+  </script>
+</body>
+</html>

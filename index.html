@@ -251,186 +251,19 @@
       font-weight: 500;
     }
 
-    /* Cores de Nebulosidade */
-    .cloud-clear {
-      background-color: #fefce8;
-      color: #713f12;
-      font-weight: 600;
-    }
-
-    .cloud-light {
-      background-color: #d1e8ff;
-      color: #1e293b;
-      font-weight: 600;
-    }
-
-    .cloud-medium {
-      background-color: #d5d5d5;
-      color: #000000;
-      font-weight: 600;
-    }
-
-    .cloud-dark {
-      background-color: #d5d5d5;
-      color: #000000;
-      font-weight: 600;
-    }
+    .cloud-clear { background-color: #d1e8ff; color: #000000; font-weight: 600; }
+    .cloud-light { background-color: #ebebeb; color: #000000; font-weight: 600; }
+    .cloud-medium, .cloud-dark { background-color: #5c5c5c; color: white; font-weight: 600; }
 
     .hidden {
       display: none !important;
-    }
-
-    /* Modal Hora a Hora */
-    .modal-overlay {
-      position: fixed;
-      inset: 0;
-      background-color: rgba(15, 23, 42, 0.55);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      padding: 16px;
-      z-index: 1000;
-      backdrop-filter: blur(2px);
-    }
-
-    .modal-content {
-      background: var(--card-bg);
-      width: 100%;
-      max-width: 680px;
-      max-height: 88vh;
-      border-radius: 12px;
-      box-shadow: 0 20px 25px -5px rgba(0, 0, 0, 0.15);
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-    }
-
-    .modal-header {
-      padding: 16px 20px;
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      background-color: #f8fafc;
-    }
-
-    .modal-header h3 {
-      font-size: 1.15rem;
-      color: var(--primary);
-    }
-
-    .modal-header p {
-      font-size: 0.85rem;
-      color: var(--text-muted);
-    }
-
-    .modal-close {
-      background: none;
-      border: none;
-      font-size: 1.5rem;
-      line-height: 1;
-      color: var(--text-muted);
-      cursor: pointer;
-      padding: 4px 8px;
-      border-radius: 6px;
-      transition: background-color 0.15s, color 0.15s;
-    }
-
-    .modal-close:hover {
-      background-color: #e2e8f0;
-      color: var(--primary);
-    }
-
-    .modal-body {
-      padding: 16px 20px;
-      overflow-y: auto;
-      display: flex;
-      flex-direction: column;
-      gap: 10px;
-    }
-
-    .hour-card {
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      padding: 12px 14px;
-      display: grid;
-      grid-template-columns: 72px 1fr;
-      gap: 12px;
-      align-items: center;
-      background-color: #ffffff;
-    }
-
-    .hour-time {
-      font-size: 1.05rem;
-      font-weight: 700;
-      color: var(--primary);
-      text-align: center;
-      padding-right: 12px;
-      border-right: 1px solid var(--border);
-    }
-
-    .hour-details {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-    }
-
-    .hour-metrics {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 14px;
-      font-size: 0.9rem;
-    }
-
-    .metric-item {
-      display: flex;
-      flex-direction: column;
-    }
-
-    .metric-label {
-      font-size: 0.72rem;
-      color: var(--text-muted);
-      text-transform: uppercase;
-      letter-spacing: 0.02em;
-    }
-
-    .metric-val {
-      font-weight: 600;
-      color: var(--text-main);
-    }
-
-    .metric-val.rain {
-      color: #1d4ed8;
-    }
-
-    .hour-cloud-badge {
-      padding: 5px 10px;
-      border-radius: 6px;
-      font-size: 0.82rem;
-      text-align: center;
-    }
-
-    @media (max-width: 560px) {
-      .hour-card {
-        grid-template-columns: 1fr;
-        gap: 8px;
-      }
-      .hour-time {
-        text-align: left;
-        border-right: none;
-        border-bottom: 1px solid var(--border);
-        padding-right: 0;
-        padding-bottom: 6px;
-      }
     }
   </style>
 </head>
 <body>
   <div class="container">
     <header>
-      <h1>Previsão Meteorológica ECMWF (Alta Resolução)</h1>
+      <h1>Previsão do tempo</h1>
       <p>Dados via Open-Meteo • Modelo ECMWF IFS 0.25°</p>
     </header>
 
@@ -478,20 +311,6 @@
     </div>
   </div>
 
-  <!-- Modal Hora a Hora -->
-  <div id="hourlyModal" class="modal-overlay hidden">
-    <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
-      <div class="modal-header">
-        <div>
-          <h3 id="modalTitle">Previsão Hora a Hora</h3>
-          <p id="modalSubtitle">--</p>
-        </div>
-        <button type="button" id="closeModalBtn" class="modal-close" aria-label="Fechar">&times;</button>
-      </div>
-      <div id="modalBody" class="modal-body"></div>
-    </div>
-  </div>
-
   <script>
     const cityInput = document.getElementById("cityInput");
     const suggestionsBox = document.getElementById("suggestions");
@@ -501,14 +320,9 @@
     const cityNameDisplay = document.getElementById("cityNameDisplay");
     const weatherTableBody = document.getElementById("weatherTableBody");
 
-    const hourlyModal = document.getElementById("hourlyModal");
-    const modalTitle = document.getElementById("modalTitle");
-    const modalSubtitle = document.getElementById("modalSubtitle");
-    const modalBody = document.getElementById("modalBody");
-    const closeModalBtn = document.getElementById("closeModalBtn");
-
     const BACKUP_STORAGE_KEY = "ecmwf_location_backups_v2";
     const HISTORY_STORAGE_KEY = "ecmwf_search_history_v1";
+    const TAB_PAYLOAD_PREFIX = "ecmwf_hourly_tab_";
     const VALIDITY_HOURS = [0, 6, 12, 18];
 
     const DEFAULT_LOCATION = {
@@ -526,70 +340,49 @@
       return code === 95 || code === 96 || code === 99;
     }
 
-    // --- CONTROLE DO MODAL ---
-    function openHourlyModal(dateLabel, cityName, hoursList) {
-      modalTitle.textContent = dateLabel;
-      modalSubtitle.textContent = `${cityName} • Detalhamento hora a hora`;
-      modalBody.innerHTML = "";
-
-      if (!hoursList || hoursList.length === 0) {
-        modalBody.innerHTML = `<p style="text-align:center;color:var(--text-muted);padding:20px;">Dados horários indisponíveis para este dia.</p>`;
-      } else {
-        hoursList.forEach((h) => {
-          const hourDiv = document.createElement("div");
-          hourDiv.className = "hour-card";
-
-          const timeStr = `${String(h.hour).padStart(2, "0")}:00`;
-          const tempStr = h.temp !== null && h.temp !== undefined ? `${Math.round(h.temp)}°C` : "--";
-          const rainStr = h.precip !== null && h.precip !== undefined ? `${h.precip.toFixed(1)} mm` : "0.0 mm";
-          const gustStr = h.gusts !== null && h.gusts !== undefined ? `${Math.round(h.gusts)} km/h` : "--";
-          const cloudInfo = getCloudInfo(h.cloud ?? 0, h.hasThunderstorm);
-
-          hourDiv.innerHTML = `
-            <div class="hour-time">${timeStr}</div>
-            <div class="hour-details">
-              <div class="hour-metrics">
-                <div class="metric-item">
-                  <span class="metric-label">Temp.</span>
-                  <span class="metric-val">${tempStr}</span>
-                </div>
-                <div class="metric-item">
-                  <span class="metric-label">Chuva</span>
-                  <span class="metric-val rain">${rainStr}</span>
-                </div>
-                <div class="metric-item">
-                  <span class="metric-label">Rajadas</span>
-                  <span class="metric-val">${gustStr}</span>
-                </div>
-              </div>
-              <div class="hour-cloud-badge ${cloudInfo.className}">
-                ${cloudInfo.label}
-              </div>
-            </div>
-          `;
-
-          modalBody.appendChild(hourDiv);
-        });
-      }
-
-      hourlyModal.classList.remove("hidden");
-      document.body.style.overflow = "hidden";
+    // Limpa payloads antigos (mais de 24h)
+    function cleanupOldHourlyTabs() {
+      const maxAgeMs = 24 * 60 * 60 * 1000;
+      const now = Date.now();
+      try {
+        for (let i = localStorage.length - 1; i >= 0; i--) {
+          const key = localStorage.key(i);
+          if (key && key.startsWith(TAB_PAYLOAD_PREFIX)) {
+            const raw = localStorage.getItem(key);
+            if (!raw) {
+              localStorage.removeItem(key);
+              continue;
+            }
+            const parsed = JSON.parse(raw);
+            if (!parsed.createdAt || now - parsed.createdAt > maxAgeMs) {
+              localStorage.removeItem(key);
+            }
+          }
+        }
+      } catch (e) {}
     }
 
-    function closeHourlyModal() {
-      hourlyModal.classList.add("hidden");
-      document.body.style.overflow = "";
-    }
+    // --- ABRIR DADOS HORA A HORA NA MESMA ABA (hora-a-hora.html) ---
+    function openHourlyInSameTab(dateLabel, cityName, hoursList) {
+      cleanupOldHourlyTabs();
 
-    closeModalBtn.addEventListener("click", closeHourlyModal);
-    hourlyModal.addEventListener("click", (e) => {
-      if (e.target === hourlyModal) closeHourlyModal();
-    });
-    document.addEventListener("keydown", (e) => {
-      if (e.key === "Escape" && !hourlyModal.classList.contains("hidden")) {
-        closeHourlyModal();
+      const tabId = `${TAB_PAYLOAD_PREFIX}${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      const payload = {
+        dateLabel,
+        cityName,
+        hoursList,
+        createdAt: Date.now()
+      };
+
+      try {
+        localStorage.setItem(tabId, JSON.stringify(payload));
+      } catch (e) {
+        console.error("Erro ao salvar dados para a página hora a hora:", e);
+        return;
       }
-    });
+
+      window.location.href = `hora-a-hora.html?id=${encodeURIComponent(tabId)}`;
+    }
 
     // --- HISTÓRICO DAS ÚLTIMAS 5 BUSCAS SEM REPETIÇÃO ---
     function loadSearchHistory() {
@@ -794,7 +587,7 @@
 
     function getCloudInfo(percent, hasThunderstorm = false) {
       let result;
-      if (percent <= 15) result = { label: "Ensolarado", className: "cloud-clear" };
+      if (percent <= 15) result = { label: "Poucas nuvens", className: "cloud-clear" };
       else if (percent <= 45) result = { label: "Algumas nuvens", className: "cloud-light" };
       else if (percent <= 75) result = { label: "Muitas nuvens", className: "cloud-medium" };
       else result = { label: "Nublado", className: "cloud-dark" };
@@ -866,7 +659,6 @@
       const daily = data.daily;
       const hourly = data.hourly;
 
-      // Agrupa todos os dados horários por data (YYYY-MM-DD)
       const hourlyByDate = {};
       hourly.time.forEach((isoTime, idx) => {
         const [datePart, timePart] = isoTime.split("T");
@@ -905,7 +697,6 @@
 
         const avgCloud = Math.round(calcularMediaSemExtremos(dayClouds6to18));
 
-        // Verifica trovoadas pelo weather_code diário ou em qualquer hora do dia
         const dailyCode = daily.weather_code ? daily.weather_code[i] : null;
         const hasThunderstorm =
           isThunderstormCode(dailyCode) || dayHours.some((item) => item.hasThunderstorm);
@@ -916,7 +707,7 @@
         const tr = document.createElement("tr");
         tr.title = "Clique para ver a previsão hora a hora";
         tr.addEventListener("click", () => {
-          openHourlyModal(diaData.text, displayName, dayHours);
+          openHourlyInSameTab(diaData.text, displayName, dayHours);
         });
 
         const tdDate = document.createElement("td");
@@ -956,8 +747,15 @@
     }
 
     window.addEventListener("DOMContentLoaded", () => {
+      cleanupOldHourlyTabs();
       renderHistoryButtons();
-      loadWeather(DEFAULT_LOCATION.lat, DEFAULT_LOCATION.lon, DEFAULT_LOCATION.displayName);
+      const history = loadSearchHistory();
+      if (history.length > 0) {
+        cityInput.value = history[0].displayName;
+        loadWeather(history[0].lat, history[0].lon, history[0].displayName);
+      } else {
+        loadWeather(DEFAULT_LOCATION.lat, DEFAULT_LOCATION.lon, DEFAULT_LOCATION.displayName);
+      }
     });
   </script>
 </body>
