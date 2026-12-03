@@ -328,12 +328,112 @@
     const DEFAULT_LOCATION = {
       lat: -23.5505,
       lon: -46.6333,
-      displayName: "São Paulo, SP"
+      displayName: "São Paulo - São Paulo, Brasil",
+      shortLabel: "São Paulo, SP"
+    };
+
+    const STATE_ABBREVIATIONS = {
+      // Brasil
+      "acre": "AC",
+      "alagoas": "AL",
+      "amapa": "AP",
+      "amazonas": "AM",
+      "bahia": "BA",
+      "ceara": "CE",
+      "distrito federal": "DF",
+      "espirito santo": "ES",
+      "goias": "GO",
+      "maranhao": "MA",
+      "mato grosso": "MT",
+      "mato grosso do sul": "MS",
+      "minas gerais": "MG",
+      "para": "PA",
+      "paraiba": "PB",
+      "parana": "PR",
+      "pernambuco": "PE",
+      "piaui": "PI",
+      "rio de janeiro": "RJ",
+      "rio grande do norte": "RN",
+      "rio grande do sul": "RS",
+      "rondonia": "RO",
+      "roraima": "RR",
+      "santa catarina": "SC",
+      "sao paulo": "SP",
+      "sergipe": "SE",
+      "tocantins": "TO",
+      // EUA (principais)
+      "california": "CA",
+      "florida": "FL",
+      "new york": "NY",
+      "nova iorque": "NY",
+      "texas": "TX",
+      "massachusetts": "MA",
+      "illinois": "IL",
+      "washington": "WA",
+      "georgia": "GA",
+      "nevada": "NV"
     };
 
     let debounceTimer = null;
 
     const diasSemana = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
+
+    function normalizeText(str) {
+      return String(str || "")
+        .normalize("NFD")
+        .replace(/[\u0300-\u036f]/g, "")
+        .toLowerCase()
+        .trim();
+    }
+
+    function abbreviateState(adminName) {
+      if (!adminName) return "";
+      const clean = adminName.trim();
+      if (/^[A-Z]{2,3}$/.test(clean)) return clean;
+
+      const normalized = normalizeText(clean);
+      if (STATE_ABBREVIATIONS[normalized]) {
+        return STATE_ABBREVIATIONS[normalized];
+      }
+
+      // Fallback: gera sigla a partir das palavras significativas ou primeiras 2 letras
+      const stopWords = new Set(["de", "da", "do", "das", "dos", "e"]);
+      const words = clean.split(/\s+/).filter((w) => !stopWords.has(normalizeText(w)));
+      if (words.length >= 2) {
+        return words.map((w) => w[0].toUpperCase()).join("").slice(0, 3);
+      }
+      return clean.slice(0, 2).toUpperCase();
+    }
+
+    function buildShortLabel(cityName, admin1, country) {
+      const city = (cityName || "").trim();
+      const stateAbbr = abbreviateState(admin1 || country);
+      return stateAbbr ? `${city}, ${stateAbbr}` : city;
+    }
+
+    // Extrai "Cidade, UF" mesmo para registros antigos salvos no histórico
+    function formatHistoryLabel(item) {
+      if (item.shortLabel && item.shortLabel.includes(",")) {
+        return item.shortLabel;
+      }
+      const raw = String(item.displayName || "").trim();
+      if (!raw) return "Local";
+
+      // Formato "Cidade - Estado, País"
+      if (raw.includes(" - ")) {
+        const [cityPart, restPart] = raw.split(" - ");
+        const adminPart = restPart.split(",")[0].trim();
+        return buildShortLabel(cityPart.trim(), adminPart, "");
+      }
+
+      // Formato "Cidade, Estado"
+      if (raw.includes(",")) {
+        const [cityPart, statePart] = raw.split(",");
+        return buildShortLabel(cityPart.trim(), statePart.trim(), "");
+      }
+
+      return raw;
+    }
 
     // Códigos WMO de trovoada (95: Trovoada leve/moderada, 96/99: Trovoada com granizo)
     function isThunderstormCode(code) {
@@ -411,14 +511,20 @@
       } catch (e) {}
     }
 
-    function addToSearchHistory(lat, lon, displayName) {
+    function addToSearchHistory(lat, lon, displayName, shortLabel = "") {
       if (!displayName || typeof displayName !== "string") return;
       const cleanName = displayName.trim();
+      const resolvedShortLabel = shortLabel || formatHistoryLabel({ displayName: cleanName });
       const key = getLocationKey(lat, lon);
       let history = loadSearchHistory().filter(
         (item) => getLocationKey(item.lat, item.lon) !== key && item.displayName !== cleanName
       );
-      history.unshift({ lat: Number(lat), lon: Number(lon), displayName: cleanName });
+      history.unshift({
+        lat: Number(lat),
+        lon: Number(lon),
+        displayName: cleanName,
+        shortLabel: resolvedShortLabel
+      });
       history = history.slice(0, 5);
       saveSearchHistory(history);
       renderHistoryButtons();
@@ -428,15 +534,15 @@
       const history = loadSearchHistory();
       historyBar.innerHTML = "";
       history.forEach((item) => {
-        const label = String(item.displayName || "").split(" - ")[0] || "Local";
+        const label = formatHistoryLabel(item);
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "history-btn";
         btn.textContent = label;
         btn.title = item.displayName;
         btn.addEventListener("click", () => {
-          cityInput.value = item.displayName;
-          loadWeather(item.lat, item.lon, item.displayName);
+          cityInput.value = "";
+          loadWeather(item.lat, item.lon, item.displayName, label);
         });
         historyBar.appendChild(btn);
       });
@@ -549,6 +655,7 @@
 
           const admin = place.admin1 ? `${place.admin1}, ` : "";
           const country = place.country || "";
+          const shortLabel = buildShortLabel(place.name, place.admin1, place.country);
 
           item.innerHTML = `
             <span class="suggestion-name">${place.name}</span>
@@ -556,9 +663,14 @@
           `;
 
           item.addEventListener("click", () => {
-            cityInput.value = `${place.name}${place.admin1 ? " - " + place.admin1 : ""}`;
+            cityInput.value = "";
             suggestionsBox.classList.remove("active");
-            loadWeather(place.latitude, place.longitude, `${place.name} - ${admin}${country}`);
+            loadWeather(
+              place.latitude,
+              place.longitude,
+              `${place.name} - ${admin}${country}`,
+              shortLabel
+            );
           });
 
           suggestionsBox.appendChild(item);
@@ -611,8 +723,9 @@
       };
     }
 
-    async function loadWeather(lat, lon, displayName) {
-      addToSearchHistory(lat, lon, displayName);
+    async function loadWeather(lat, lon, displayName, shortLabel = "") {
+      cityInput.value = "";
+      addToSearchHistory(lat, lon, displayName, shortLabel);
 
       const cached = getValidBackup(lat, lon);
       if (cached) {
@@ -686,7 +799,7 @@
         const diaData = formatarData(dateStr);
         const tMin = daily.temperature_2m_min[i] !== null ? Math.round(daily.temperature_2m_min[i]) : "--";
         const tMax = daily.temperature_2m_max[i] !== null ? Math.round(daily.temperature_2m_max[i]) : "--";
-        const tempRangeStr = `${tMin}° - ${tMax}°`;
+        const tempRangeStr = `${tMin}° a ${tMax}°`;
 
         const chuva = daily.precipitation_sum[i] !== null ? `${daily.precipitation_sum[i].toFixed(1)} mm` : "0.0 mm";
 
@@ -741,6 +854,7 @@
       });
 
       cityNameDisplay.textContent = displayName;
+      cityInput.value = "";
 
       statusMsg.classList.add("hidden");
       weatherContent.classList.remove("hidden");
@@ -751,10 +865,19 @@
       renderHistoryButtons();
       const history = loadSearchHistory();
       if (history.length > 0) {
-        cityInput.value = history[0].displayName;
-        loadWeather(history[0].lat, history[0].lon, history[0].displayName);
+        loadWeather(
+          history[0].lat,
+          history[0].lon,
+          history[0].displayName,
+          formatHistoryLabel(history[0])
+        );
       } else {
-        loadWeather(DEFAULT_LOCATION.lat, DEFAULT_LOCATION.lon, DEFAULT_LOCATION.displayName);
+        loadWeather(
+          DEFAULT_LOCATION.lat,
+          DEFAULT_LOCATION.lon,
+          DEFAULT_LOCATION.displayName,
+          DEFAULT_LOCATION.shortLabel
+        );
       }
     });
   </script>

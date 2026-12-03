@@ -147,6 +147,24 @@
       background-color: #ffffff;
     }
 
+    /* Borda de destaque para a hora atual do local */
+    .hour-card.current-hour {
+      border: 2px solid var(--accent);
+      background-color: #f8fbff;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+    }
+
+    .current-hour-tag {
+      font-size: 0.72rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--accent);
+      background-color: #dbeafe;
+      padding: 2px 8px;
+      border-radius: 999px;
+    }
+
     /* Hora + rótulo de nebulosidade juntos à esquerda */
     .hour-lead {
       display: flex;
@@ -247,6 +265,17 @@
     let currentHoursList = [];
     let currentSlot = 0;
 
+    function getLocalCurrentHour() {
+      return new Date().getHours();
+    }
+
+    function getSlotForHour(hour) {
+      if (hour >= 18) return 18;
+      if (hour >= 12) return 12;
+      if (hour >= 6) return 6;
+      return 0;
+    }
+
     function isThunderstormCode(code) {
       return code === 95 || code === 96 || code === 99;
     }
@@ -288,11 +317,16 @@
         return;
       }
 
-      filtered.forEach((h) => {
-        const card = document.createElement("div");
-        card.className = "hour-card";
+      const localHour = getLocalCurrentHour();
 
-        const timeStr = `${String(h.hour).padStart(2, "0")}:00`;
+      filtered.forEach((h) => {
+        const hourNum = Number(h.hour);
+        const isCurrentHour = hourNum === localHour;
+
+        const card = document.createElement("div");
+        card.className = isCurrentHour ? "hour-card current-hour" : "hour-card";
+
+        const timeStr = `${String(hourNum).padStart(2, "0")}:00`;
         const tempStr = h.temp !== null && h.temp !== undefined ? `${Math.round(h.temp)}°C` : "--";
         const rainStr = h.precip !== null && h.precip !== undefined ? `${h.precip.toFixed(1)} mm` : "0.0 mm";
         const gustStr = h.gusts !== null && h.gusts !== undefined ? `${Math.round(h.gusts)} km/h` : "--";
@@ -312,6 +346,13 @@
 
         leadDiv.appendChild(timeDiv);
         leadDiv.appendChild(badgeDiv);
+
+        if (isCurrentHour) {
+          const nowTag = document.createElement("span");
+          nowTag.className = "current-hour-tag";
+          nowTag.textContent = "Agora";
+          leadDiv.appendChild(nowTag);
+        }
 
         const metricsDiv = document.createElement("div");
         metricsDiv.className = "hour-metrics";
@@ -396,6 +437,7 @@
       }
 
       currentHoursList = payload.hoursList;
+      currentSlot = getSlotForHour(getLocalCurrentHour());
       renderHoursForSlot(currentSlot);
     }
 
