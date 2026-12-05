@@ -251,9 +251,9 @@
       font-weight: 500;
     }
 
-    .cloud-clear { background-color: #d1e8ff; color: #000000; font-weight: 600; }
-    .cloud-light { background-color: #ebebeb; color: #000000; font-weight: 600; }
-    .cloud-medium, .cloud-dark { background-color: #5c5c5c; color: white; font-weight: 600; }
+    .cloud-clear {color: #000000; font-weight: 600; }
+    .cloud-light {color: #000000; font-weight: 600; }
+    .cloud-medium, .cloud-dark { background-color: #e6e6e6; color: rgb(0, 0, 0); font-weight: 600; }
 
     .hidden {
       display: none !important;
@@ -700,7 +700,7 @@
     function getCloudInfo(percent, hasThunderstorm = false) {
       let result;
       if (percent <= 15) result = { label: "Poucas nuvens", className: "cloud-clear" };
-      else if (percent <= 45) result = { label: "Algumas nuvens", className: "cloud-light" };
+      else if (percent <= 45) result = { label: "Nuvens esparsas", className: "cloud-light" };
       else if (percent <= 75) result = { label: "Muitas nuvens", className: "cloud-medium" };
       else result = { label: "Nublado", className: "cloud-dark" };
 
