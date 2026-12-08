@@ -4,261 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Previsão ECMWF IFS - Open-Meteo</title>
-  <style>
-    @import url('https://fonts.googleapis.com/css2?family=Google+Sans:ital,opsz,wght@0,17..18,400..700;1,17..18,400..700&display=swap');
-
-    :root {
-      --bg-color: #f4f6f9;
-      --card-bg: #ffffff;
-      --text-main: #1e293b;
-      --text-muted: #64748b;
-      --primary: #0f172a;
-      --accent: #2563eb;
-      --border: #e2e8f0;
-    }
-
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      font-family: "Google Sans", sans-serif;
-    }
-
-    body {
-      background-color: var(--bg-color);
-      color: var(--text-main);
-      padding: 20px;
-      line-height: 1.5;
-    }
-
-    .container {
-      max-width: 1000px;
-      margin: 0 auto;
-    }
-
-    header {
-      margin-bottom: 24px;
-      text-align: center;
-    }
-
-    header h1 {
-      font-size: 1.6rem;
-      color: var(--primary);
-      margin-bottom: 4px;
-    }
-
-    header p {
-      font-size: 0.9rem;
-      color: var(--text-muted);
-    }
-
-    /* Busca e Sugestões */
-    .search-wrapper {
-      position: relative;
-      max-width: 500px;
-      margin: 0 auto 14px auto;
-    }
-
-    .search-box {
-      display: flex;
-      gap: 8px;
-    }
-
-    input[type="text"] {
-      width: 100%;
-      padding: 12px 16px;
-      font-size: 1rem;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      outline: none;
-      background: var(--card-bg);
-      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
-      transition: border-color 0.2s;
-    }
-
-    input[type="text"]:focus {
-      border-color: var(--accent);
-    }
-
-    .suggestions {
-      position: absolute;
-      top: 100%;
-      left: 0;
-      right: 0;
-      background: var(--card-bg);
-      border: 1px solid var(--border);
-      border-top: none;
-      border-radius: 0 0 8px 8px;
-      box-shadow: 0 10px 15px -3px rgba(0,0,0,0.1);
-      z-index: 100;
-      max-height: 260px;
-      overflow-y: auto;
-      display: none;
-    }
-
-    .suggestions.active {
-      display: block;
-    }
-
-    .suggestion-item {
-      padding: 10px 16px;
-      cursor: pointer;
-      border-bottom: 1px solid #f1f5f9;
-      display: flex;
-      flex-direction: column;
-    }
-
-    .suggestion-item:last-child {
-      border-bottom: none;
-    }
-
-    .suggestion-item:hover {
-      background-color: #f8fafc;
-    }
-
-    .suggestion-name {
-      font-weight: 600;
-      font-size: 0.95rem;
-    }
-
-    .suggestion-sub {
-      font-size: 0.8rem;
-      color: var(--text-muted);
-    }
-
-    /* Histórico das últimas 5 buscas */
-    .history-bar {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: center;
-      gap: 8px;
-      margin: 0 auto 24px auto;
-      max-width: 800px;
-    }
-
-    .history-btn {
-      background-color: var(--card-bg);
-      color: var(--text-main);
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 6px 14px;
-      font-size: 0.85rem;
-      font-weight: 500;
-      cursor: pointer;
-      box-shadow: 0 1px 2px rgba(0,0,0,0.04);
-      transition: all 0.15s ease;
-    }
-
-    .history-btn:hover {
-      background-color: #f1f5f9;
-      border-color: var(--accent);
-      color: var(--accent);
-    }
-
-    /* Status e Cabeçalho da Cidade */
-    .city-header {
-      text-align: center;
-      margin-bottom: 20px;
-    }
-
-    .city-header h2 {
-      font-size: 1.35rem;
-      color: var(--primary);
-    }
-
-    .status-msg {
-      text-align: center;
-      padding: 30px;
-      color: var(--text-muted);
-      font-size: 1rem;
-    }
-
-    /* Card e Tabela */
-    .table-card {
-      background: var(--card-bg);
-      border-radius: 10px;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.06);
-      padding: 20px;
-      margin-bottom: 24px;
-      overflow-x: auto;
-    }
-
-    .table-header-row {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 12px;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-
-    .table-card h3 {
-      font-size: 1.1rem;
-      color: var(--primary);
-    }
-
-    .table-hint {
-      font-size: 0.82rem;
-      color: var(--text-muted);
-    }
-
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      text-align: center;
-      font-size: 0.92rem;
-    }
-
-    th, td {
-      padding: 11px 10px;
-      border-bottom: 1px solid var(--border);
-      white-space: nowrap;
-    }
-
-    th {
-      background-color: #f8fafc;
-      font-weight: 600;
-      color: var(--primary);
-      border-top: 1px solid var(--border);
-    }
-
-    td:first-child, th:first-child {
-      text-align: left;
-      font-weight: 600;
-    }
-
-    tbody tr {
-      cursor: pointer;
-      transition: background-color 0.15s ease;
-    }
-
-    tbody tr:hover {
-      background-color: #f1f5f9;
-    }
-
-    .weekend-label {
-      color: #e3b500;
-      font-weight: 700;
-    }
-
-    .temp-range {
-      color: #0f172a;
-      font-weight: 600;
-    }
-
-    .rain-val {
-      color: #1d4ed8;
-      font-weight: 500;
-    }
-
-    .cloud-clear {color: #000000; font-weight: 600; }
-    .cloud-light {color: #000000; font-weight: 600; }
-    .cloud-medium, .cloud-dark { background-color: #e6e6e6; color: rgb(0, 0, 0); font-weight: 600; }
-
-    .hidden {
-      display: none !important;
-    }
-  </style>
+  <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <div class="container">
@@ -299,7 +45,8 @@
           <thead>
             <tr>
               <th>Dia</th>
-              <th>Temperatura</th>
+              <th>Min</th>
+              <th>Max</th>
               <th>Chuva acumulada</th>
               <th>Nebulosidade</th>
               <th>Rajadas de vento</th>
@@ -705,9 +452,28 @@
       else result = { label: "Nublado", className: "cloud-dark" };
 
       if (hasThunderstorm) {
-        result.label += " com trovoadas";
+        result.label += " ⚡️";
       }
       return result;
+    }
+
+    function getTempClass(temp) {
+      if (temp === null || temp === undefined || Number.isNaN(Number(temp))) {
+        return "temp-neutral";
+      }
+      const t = Math.round(Number(temp));
+
+      if (t < 5) return "temp-purple";
+      if (t < 10) return "temp-blue";
+      if (t < 15) return "temp-green";
+      if (t < 30) return "temp-neutral";
+
+      if (t >= 40) return "temp-red-6";
+      if (t >= 38) return "temp-red-5";
+      if (t >= 36) return "temp-red-4";
+      if (t >= 34) return "temp-red-3";
+      if (t >= 32) return "temp-red-2";
+      return "temp-red-1";
     }
 
     function formatarData(dateStr) {
@@ -797,9 +563,10 @@
 
       daily.time.forEach((dateStr, i) => {
         const diaData = formatarData(dateStr);
-        const tMin = daily.temperature_2m_min[i] !== null ? Math.round(daily.temperature_2m_min[i]) : "--";
-        const tMax = daily.temperature_2m_max[i] !== null ? Math.round(daily.temperature_2m_max[i]) : "--";
-        const tempRangeStr = `${tMin}° a ${tMax}°`;
+        const tMinNum = daily.temperature_2m_min[i] !== null ? Math.round(daily.temperature_2m_min[i]) : null;
+        const tMaxNum = daily.temperature_2m_max[i] !== null ? Math.round(daily.temperature_2m_max[i]) : null;
+        const minStr = tMinNum !== null ? `${tMinNum}°` : "--";
+        const maxStr = tMaxNum !== null ? `${tMaxNum}°` : "--";
 
         const chuva = daily.precipitation_sum[i] !== null ? `${daily.precipitation_sum[i].toFixed(1)} mm` : "0.0 mm";
 
@@ -829,9 +596,13 @@
           tdDate.classList.add("weekend-label");
         }
 
-        const tdTemp = document.createElement("td");
-        tdTemp.className = "temp-range";
-        tdTemp.textContent = tempRangeStr;
+        const tdMin = document.createElement("td");
+        tdMin.className = `temp-cell ${getTempClass(tMinNum)}`;
+        tdMin.textContent = minStr;
+
+        const tdMax = document.createElement("td");
+        tdMax.className = `temp-cell ${getTempClass(tMaxNum)}`;
+        tdMax.textContent = maxStr;
 
         const tdRain = document.createElement("td");
         tdRain.className = "rain-val";
@@ -845,7 +616,8 @@
         tdGust.innerHTML = `<strong>${maxGust}</strong>`;
 
         tr.appendChild(tdDate);
-        tr.appendChild(tdTemp);
+        tr.appendChild(tdMin);
+        tr.appendChild(tdMax);
         tr.appendChild(tdRain);
         tr.appendChild(tdCloud);
         tr.appendChild(tdGust);
