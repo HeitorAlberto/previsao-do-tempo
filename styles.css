@@ -227,21 +227,18 @@ th:first-child {
 
 tbody tr {
   cursor: pointer;
-  transition: background-color 0.15s ease;
 }
 
 tbody tr:hover {
-  background-color: #f1f5f9;
+  background-color: #f2f9ff;
 }
 
 .weekend-label {
   color: #e3b500;
-  font-weight: 700;
 }
 
 /* Colunas Min e Max e faixas de cor por temperatura */
 .temp-cell {
-  font-weight: 700;
   color: #0f172a;
 }
 
@@ -302,7 +299,6 @@ tbody tr:hover {
 
 .rain-val {
   color: #1d4ed8;
-  font-weight: 500;
 }
 
 .hidden {
@@ -486,13 +482,12 @@ body.hourly-page {
 
 .metric-label {
   font-size: 0.72rem;
-  color: var(--text-muted);
   text-transform: uppercase;
   letter-spacing: 0.02em;
+  font-weight: 600;
 }
 
 .metric-val {
-  font-weight: 600;
   color: var(--text-main);
 }
 
@@ -512,22 +507,17 @@ body.hourly-page {
 
 
 .cloud-clear {
-    background-color: rgb(150, 223, 255);
     color: #000000;
-    font-weight: 600;
 }
 
 .cloud-light {
-    background-color: #f6f6f6;
     color: #000000;
-    font-weight: 600;
 }
 
 .cloud-medium,
 .cloud-dark {
-  background-color: #5f5f5f;
-  color: #ffffff;
-  font-weight: 600;
+  background-color: #cbcbcb;
+  color: #000000;
 }
 
 @media (max-width: 520px) {
