@@ -34,28 +34,47 @@
         <h2 id="cityNameDisplay">--</h2>
       </div>
 
+      <!-- Título separado da Tabela 1 -->
+      <div class="section-title-row">
+        <h3>Previsão 15 dias</h3>
+        <span class="table-hint">Clique em uma linha para detalhes</span>
+      </div>
+
       <!-- Tabela Consolidada -->
       <div class="table-card">
-        <div class="table-header-row">
-          <h3>Previsão 15 dias</h3>
-          <span class="table-hint">Clique em uma linha para detalhes</span>
-        </div>
-
         <table>
           <thead>
             <tr>
               <th>Dia</th>
               <th>Min</th>
               <th>Max</th>
-              <th>Chuva (24h)</th>
+              <th>Chuva (mm/dia)</th>
               <th>Nebulosidade</th>
               <th>Rajadas de vento</th>
             </tr>
           </thead>
           <tbody id="weatherTableBody"></tbody>
         </table>
+      </div>
 
-        <div id="rainAccumulations" class="rain-accumulations"></div>
+      <!-- Título separado da Tabela 2 -->
+      <div class="section-title-row">
+        <h3>Resumo até 15 dias</h3>
+      </div>
+
+      <!-- Resumo até 15 dias -->
+      <div class="table-card summary-card">
+        <table>
+          <thead>
+            <tr>
+              <th>Período</th>
+              <th>Chuva acumulada</th>
+              <th>Menor min</th>
+              <th>Maior max</th>
+            </tr>
+          </thead>
+          <tbody id="summaryTableBody"></tbody>
+        </table>
       </div>
     </div>
   </div>
@@ -68,7 +87,7 @@
     const weatherContent = document.getElementById("weatherContent");
     const cityNameDisplay = document.getElementById("cityNameDisplay");
     const weatherTableBody = document.getElementById("weatherTableBody");
-    const rainAccumulationsEl = document.getElementById("rainAccumulations");
+    const summaryTableBody = document.getElementById("summaryTableBody");
 
     const BACKUP_STORAGE_KEY = "ecmwf_location_backups_v2";
     const HISTORY_STORAGE_KEY = "ecmwf_search_history_v1";
@@ -406,20 +425,55 @@
       };
     }
 
-    function renderRainAccumulations(precipSumList) {
-      const list = Array.isArray(precipSumList) ? precipSumList : [];
-      const sumDays = (days) =>
-        list
+    function renderSummaryTable(daily) {
+      const precipList = Array.isArray(daily?.precipitation_sum) ? daily.precipitation_sum : [];
+      const minList = Array.isArray(daily?.temperature_2m_min) ? daily.temperature_2m_min : [];
+      const maxList = Array.isArray(daily?.temperature_2m_max) ? daily.temperature_2m_max : [];
+
+      const periods = [5, 10, 15];
+      summaryTableBody.innerHTML = "";
+
+      periods.forEach((days) => {
+        const rainSum = precipList
           .slice(0, days)
           .reduce((acc, val) => acc + (val !== null && val !== undefined && !Number.isNaN(Number(val)) ? Number(val) : 0), 0);
 
-      const periods = [5, 10, 15];
-      rainAccumulationsEl.innerHTML = "";
+        const validMins = minList
+          .slice(0, days)
+          .filter((val) => val !== null && val !== undefined && !Number.isNaN(Number(val)))
+          .map((val) => Math.round(Number(val)));
 
-      periods.forEach((days) => {
-        const p = document.createElement("p");
-        p.textContent = `${sumDays(days).toFixed(1)} mm (em ${days} dias)`;
-        rainAccumulationsEl.appendChild(p);
+        const validMaxs = maxList
+          .slice(0, days)
+          .filter((val) => val !== null && val !== undefined && !Number.isNaN(Number(val)))
+          .map((val) => Math.round(Number(val)));
+
+        const lowestMin = validMins.length > 0 ? Math.min(...validMins) : null;
+        const highestMax = validMaxs.length > 0 ? Math.max(...validMaxs) : null;
+
+        const tr = document.createElement("tr");
+
+        const tdPeriod = document.createElement("td");
+        tdPeriod.textContent = `${days} dias`;
+
+        const tdRain = document.createElement("td");
+        tdRain.className = "rain-val";
+        tdRain.textContent = `${rainSum.toFixed(1)} mm`;
+
+        const tdMin = document.createElement("td");
+        tdMin.className = `temp-cell ${getTempClass(lowestMin)}`;
+        tdMin.textContent = lowestMin !== null ? `${lowestMin}°` : "--";
+
+        const tdMax = document.createElement("td");
+        tdMax.className = `temp-cell ${getTempClass(highestMax)}`;
+        tdMax.textContent = highestMax !== null ? `${highestMax}°` : "--";
+
+        tr.appendChild(tdPeriod);
+        tr.appendChild(tdRain);
+        tr.appendChild(tdMin);
+        tr.appendChild(tdMax);
+
+        summaryTableBody.appendChild(tr);
       });
     }
 
@@ -559,7 +613,7 @@
         weatherTableBody.appendChild(tr);
       });
 
-      renderRainAccumulations(daily.precipitation_sum);
+      renderSummaryTable(daily);
 
       cityNameDisplay.textContent = displayName;
       cityInput.value = "";
