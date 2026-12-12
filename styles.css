@@ -70,6 +70,7 @@ input[type="text"] {
   background: var(--card-bg);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05);
   transition: border-color 0.2s;
+  text-align: center;
 }
 
 input[type="text"]:focus {
@@ -136,7 +137,7 @@ input[type="text"]:focus {
   background-color: var(--card-bg);
   color: var(--text-main);
   border: 1px solid var(--border);
-  border-radius: 999px;
+  border-radius: 8px;
   padding: 6px 14px;
   font-size: 0.85rem;
   font-weight: 500;
@@ -225,12 +226,24 @@ th:first-child {
   font-weight: 600;
 }
 
-tbody tr {
+.table-card tbody tr {
   cursor: pointer;
 }
 
-tbody tr:hover {
+.table-card tbody tr:hover {
   background-color: #f2f9ff;
+}
+
+.rain-accumulations {
+  margin-top: 16px;
+  text-align: center;
+  color: #000000;
+  font-size: 0.92rem;
+  font-weight: 400;
+}
+
+.rain-accumulations p {
+  margin: 4px 0;
 }
 
 .weekend-label {
@@ -306,7 +319,7 @@ tbody tr:hover {
 }
 
 /* ==========================================
-   HORA-A-HORA.HTML - HEADER FIXO, SLOTS E CARDS
+   HORA-A-HORA.HTML - HEADER FIXO, SLOTS E TABELA
    ========================================== */
 body.hourly-page {
   padding: 0 16px 28px 16px;
@@ -314,6 +327,9 @@ body.hourly-page {
 
 /* Header preso no topo */
 .sticky-header {
+  position: sticky;
+  top: 0;
+  z-index: 50;
   background-color: rgba(248, 250, 252, 0.96);
   backdrop-filter: blur(6px);
   border-bottom: 1px solid var(--border);
@@ -323,7 +339,7 @@ body.hourly-page {
 }
 
 .sticky-header-inner {
-  max-width: 720px;
+  max-width: 1000px;
   margin: 0 auto;
   display: flex;
   justify-content: space-between;
@@ -366,11 +382,11 @@ body.hourly-page {
 }
 
 .page {
-  max-width: 720px;
+  max-width: 1000px;
   margin: 0 auto;
   background: var(--card-bg);
-  border-radius: 12px;
-  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.08);
+  border-radius: 10px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.06);
   overflow: hidden;
 }
 
@@ -379,7 +395,7 @@ body.hourly-page {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
   gap: 8px;
-  padding: 14px 22px;
+  padding: 14px 20px;
   background-color: #f8fafc;
   border-bottom: 1px solid var(--border);
 }
@@ -409,90 +425,30 @@ body.hourly-page {
   color: #ffffff;
 }
 
-.hours-list {
-  padding: 18px 22px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
+.hourly-table-wrap {
+  padding: 20px;
+  overflow-x: auto;
 }
 
-.hour-card {
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 12px 14px;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px 18px;
-  background-color: #ffffff;
+#hourlyTable tbody tr:hover {
+  background-color: #f2f9ff;
 }
 
-/* Borda de destaque para a hora atual do local */
-.hour-card.current-hour {
-  border: 2px solid var(--accent);
-  background-color: #f8fbff;
-  box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.12);
+#hourlyTable tbody tr.current-hour-row {
+  background-color: #eff6ff;
+  box-shadow: inset 3px 0 0 var(--accent);
 }
 
-.current-hour-tag {
-  font-size: 0.72rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--accent);
+#hourlyTable tbody tr.current-hour-row:hover {
   background-color: #dbeafe;
-  padding: 2px 8px;
-  border-radius: 999px;
 }
 
-/* Hora + rótulo de nebulosidade juntos à esquerda */
-.hour-lead {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
-}
-
-.hour-time {
-  font-size: 1.05rem;
-  font-weight: 700;
-  color: var(--primary);
-  min-width: 52px;
-}
-
-.hour-cloud-badge {
-  padding: 4px 10px;
-  border-radius: 6px;
-  font-size: 0.82rem;
+.period-rain-summary {
+  display: block;
+  width: 100%;
+  margin-top: 14px;
   text-align: center;
-}
-
-.hour-metrics {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
-  font-size: 0.9rem;
-}
-
-.metric-item {
-  display: flex;
-  flex-direction: column;
-}
-
-.metric-label {
-  font-size: 0.72rem;
-  text-transform: uppercase;
-  letter-spacing: 0.02em;
   font-weight: 600;
-}
-
-.metric-val {
-  color: var(--text-main);
-}
-
-.metric-val.rain {
-  color: #1d4ed8;
 }
 
 .empty-msg {
@@ -504,14 +460,12 @@ body.hourly-page {
 /* ==========================================
    COMPARTILHADOS (NEBULOSIDADE) & RESPONSIVO
    ========================================== */
-
-
 .cloud-clear {
-    color: #000000;
+  color: #000000;
 }
 
 .cloud-light {
-    color: #000000;
+  color: #000000;
 }
 
 .cloud-medium,
@@ -524,5 +478,9 @@ body.hourly-page {
   .slot-bar {
     grid-template-columns: repeat(2, 1fr);
     padding: 12px 16px;
+  }
+
+  .hourly-table-wrap {
+    padding: 14px;
   }
 }

@@ -18,7 +18,7 @@
         <input
           type="text"
           id="cityInput"
-          placeholder="Digite o nome da cidade (ex: São Paulo, Maceió, Lisboa)..."
+          placeholder="Digite o nome da cidade"
           autocomplete="off"
         />
       </div>
@@ -38,7 +38,7 @@
       <div class="table-card">
         <div class="table-header-row">
           <h3>Previsão 15 dias</h3>
-          <span class="table-hint">Clique em um dia para ver os detalhes hora a hora</span>
+          <span class="table-hint">Clique em uma linha para detalhes</span>
         </div>
 
         <table>
@@ -47,13 +47,15 @@
               <th>Dia</th>
               <th>Min</th>
               <th>Max</th>
-              <th>Chuva acumulada</th>
+              <th>Chuva (24h)</th>
               <th>Nebulosidade</th>
               <th>Rajadas de vento</th>
             </tr>
           </thead>
           <tbody id="weatherTableBody"></tbody>
         </table>
+
+        <div id="rainAccumulations" class="rain-accumulations"></div>
       </div>
     </div>
   </div>
@@ -66,6 +68,7 @@
     const weatherContent = document.getElementById("weatherContent");
     const cityNameDisplay = document.getElementById("cityNameDisplay");
     const weatherTableBody = document.getElementById("weatherTableBody");
+    const rainAccumulationsEl = document.getElementById("rainAccumulations");
 
     const BACKUP_STORAGE_KEY = "ecmwf_location_backups_v2";
     const HISTORY_STORAGE_KEY = "ecmwf_search_history_v1";
@@ -75,112 +78,12 @@
     const DEFAULT_LOCATION = {
       lat: -23.5505,
       lon: -46.6333,
-      displayName: "São Paulo - São Paulo, Brasil",
-      shortLabel: "São Paulo, SP"
-    };
-
-    const STATE_ABBREVIATIONS = {
-      // Brasil
-      "acre": "AC",
-      "alagoas": "AL",
-      "amapa": "AP",
-      "amazonas": "AM",
-      "bahia": "BA",
-      "ceara": "CE",
-      "distrito federal": "DF",
-      "espirito santo": "ES",
-      "goias": "GO",
-      "maranhao": "MA",
-      "mato grosso": "MT",
-      "mato grosso do sul": "MS",
-      "minas gerais": "MG",
-      "para": "PA",
-      "paraiba": "PB",
-      "parana": "PR",
-      "pernambuco": "PE",
-      "piaui": "PI",
-      "rio de janeiro": "RJ",
-      "rio grande do norte": "RN",
-      "rio grande do sul": "RS",
-      "rondonia": "RO",
-      "roraima": "RR",
-      "santa catarina": "SC",
-      "sao paulo": "SP",
-      "sergipe": "SE",
-      "tocantins": "TO",
-      // EUA (principais)
-      "california": "CA",
-      "florida": "FL",
-      "new york": "NY",
-      "nova iorque": "NY",
-      "texas": "TX",
-      "massachusetts": "MA",
-      "illinois": "IL",
-      "washington": "WA",
-      "georgia": "GA",
-      "nevada": "NV"
+      displayName: "São Paulo - São Paulo, Brasil"
     };
 
     let debounceTimer = null;
 
-    const diasSemana = ["Domingo", "Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado"];
-
-    function normalizeText(str) {
-      return String(str || "")
-        .normalize("NFD")
-        .replace(/[\u0300-\u036f]/g, "")
-        .toLowerCase()
-        .trim();
-    }
-
-    function abbreviateState(adminName) {
-      if (!adminName) return "";
-      const clean = adminName.trim();
-      if (/^[A-Z]{2,3}$/.test(clean)) return clean;
-
-      const normalized = normalizeText(clean);
-      if (STATE_ABBREVIATIONS[normalized]) {
-        return STATE_ABBREVIATIONS[normalized];
-      }
-
-      // Fallback: gera sigla a partir das palavras significativas ou primeiras 2 letras
-      const stopWords = new Set(["de", "da", "do", "das", "dos", "e"]);
-      const words = clean.split(/\s+/).filter((w) => !stopWords.has(normalizeText(w)));
-      if (words.length >= 2) {
-        return words.map((w) => w[0].toUpperCase()).join("").slice(0, 3);
-      }
-      return clean.slice(0, 2).toUpperCase();
-    }
-
-    function buildShortLabel(cityName, admin1, country) {
-      const city = (cityName || "").trim();
-      const stateAbbr = abbreviateState(admin1 || country);
-      return stateAbbr ? `${city}, ${stateAbbr}` : city;
-    }
-
-    // Extrai "Cidade, UF" mesmo para registros antigos salvos no histórico
-    function formatHistoryLabel(item) {
-      if (item.shortLabel && item.shortLabel.includes(",")) {
-        return item.shortLabel;
-      }
-      const raw = String(item.displayName || "").trim();
-      if (!raw) return "Local";
-
-      // Formato "Cidade - Estado, País"
-      if (raw.includes(" - ")) {
-        const [cityPart, restPart] = raw.split(" - ");
-        const adminPart = restPart.split(",")[0].trim();
-        return buildShortLabel(cityPart.trim(), adminPart, "");
-      }
-
-      // Formato "Cidade, Estado"
-      if (raw.includes(",")) {
-        const [cityPart, statePart] = raw.split(",");
-        return buildShortLabel(cityPart.trim(), statePart.trim(), "");
-      }
-
-      return raw;
-    }
+    const diasSemana = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 
     // Códigos WMO de trovoada (95: Trovoada leve/moderada, 96/99: Trovoada com granizo)
     function isThunderstormCode(code) {
@@ -231,6 +134,21 @@
       window.location.href = `hora-a-hora.html?id=${encodeURIComponent(tabId)}`;
     }
 
+    function getHistoryLabel(item) {
+      if (item && typeof item.label === "string" && item.label.trim().length > 0) {
+        return item.label.trim();
+      }
+      const raw = String(item?.displayName || "").trim();
+      if (!raw) return "Local";
+      if (raw.includes(" - ")) {
+        return raw.split(" - ")[0].trim();
+      }
+      if (raw.includes(",")) {
+        return raw.split(",")[0].trim();
+      }
+      return raw;
+    }
+
     // --- HISTÓRICO DAS ÚLTIMAS 5 BUSCAS SEM REPETIÇÃO ---
     function loadSearchHistory() {
       try {
@@ -258,10 +176,10 @@
       } catch (e) {}
     }
 
-    function addToSearchHistory(lat, lon, displayName, shortLabel = "") {
+    function addToSearchHistory(lat, lon, displayName, label = "") {
       if (!displayName || typeof displayName !== "string") return;
       const cleanName = displayName.trim();
-      const resolvedShortLabel = shortLabel || formatHistoryLabel({ displayName: cleanName });
+      const resolvedLabel = label.trim() || getHistoryLabel({ displayName: cleanName });
       const key = getLocationKey(lat, lon);
       let history = loadSearchHistory().filter(
         (item) => getLocationKey(item.lat, item.lon) !== key && item.displayName !== cleanName
@@ -270,7 +188,7 @@
         lat: Number(lat),
         lon: Number(lon),
         displayName: cleanName,
-        shortLabel: resolvedShortLabel
+        label: resolvedLabel
       });
       history = history.slice(0, 5);
       saveSearchHistory(history);
@@ -281,7 +199,7 @@
       const history = loadSearchHistory();
       historyBar.innerHTML = "";
       history.forEach((item) => {
-        const label = formatHistoryLabel(item);
+        const label = getHistoryLabel(item);
         const btn = document.createElement("button");
         btn.type = "button";
         btn.className = "history-btn";
@@ -402,7 +320,6 @@
 
           const admin = place.admin1 ? `${place.admin1}, ` : "";
           const country = place.country || "";
-          const shortLabel = buildShortLabel(place.name, place.admin1, place.country);
 
           item.innerHTML = `
             <span class="suggestion-name">${place.name}</span>
@@ -416,7 +333,7 @@
               place.latitude,
               place.longitude,
               `${place.name} - ${admin}${country}`,
-              shortLabel
+              place.name
             );
           });
 
@@ -476,7 +393,7 @@
       return "temp-red-1";
     }
 
-    function formatarData(dateStr) {
+    function formatarData(dateStr, dayOrder) {
       const [ano, mes, dia] = dateStr.split("-").map(Number);
       const dateObj = new Date(ano, mes - 1, dia);
       const dayOfWeek = dateObj.getDay();
@@ -484,14 +401,31 @@
       const dataMes = `${String(dia).padStart(2, "0")}/${String(mes).padStart(2, "0")}`;
       const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
       return {
-        text: `${diaSemana}, ${dataMes}`,
+        text: `(${dayOrder}) ${diaSemana}, ${dataMes}`,
         isWeekend
       };
     }
 
-    async function loadWeather(lat, lon, displayName, shortLabel = "") {
+    function renderRainAccumulations(precipSumList) {
+      const list = Array.isArray(precipSumList) ? precipSumList : [];
+      const sumDays = (days) =>
+        list
+          .slice(0, days)
+          .reduce((acc, val) => acc + (val !== null && val !== undefined && !Number.isNaN(Number(val)) ? Number(val) : 0), 0);
+
+      const periods = [5, 10, 15];
+      rainAccumulationsEl.innerHTML = "";
+
+      periods.forEach((days) => {
+        const p = document.createElement("p");
+        p.textContent = `${sumDays(days).toFixed(1)} mm (em ${days} dias)`;
+        rainAccumulationsEl.appendChild(p);
+      });
+    }
+
+    async function loadWeather(lat, lon, displayName, label = "") {
       cityInput.value = "";
-      addToSearchHistory(lat, lon, displayName, shortLabel);
+      addToSearchHistory(lat, lon, displayName, label);
 
       const cached = getValidBackup(lat, lon);
       if (cached) {
@@ -562,13 +496,13 @@
       weatherTableBody.innerHTML = "";
 
       daily.time.forEach((dateStr, i) => {
-        const diaData = formatarData(dateStr);
+        const diaData = formatarData(dateStr, i + 1);
         const tMinNum = daily.temperature_2m_min[i] !== null ? Math.round(daily.temperature_2m_min[i]) : null;
         const tMaxNum = daily.temperature_2m_max[i] !== null ? Math.round(daily.temperature_2m_max[i]) : null;
         const minStr = tMinNum !== null ? `${tMinNum}°` : "--";
         const maxStr = tMaxNum !== null ? `${tMaxNum}°` : "--";
 
-        const chuva = daily.precipitation_sum[i] !== null ? `${daily.precipitation_sum[i].toFixed(1)} mm` : "0.0 mm";
+        const chuva = daily.precipitation_sum[i] !== null ? `${daily.precipitation_sum[i].toFixed(1)}` : "0.0";
 
         const dayHours = hourlyByDate[dateStr] || [];
         const dayClouds6to18 = dayHours
@@ -625,6 +559,8 @@
         weatherTableBody.appendChild(tr);
       });
 
+      renderRainAccumulations(daily.precipitation_sum);
+
       cityNameDisplay.textContent = displayName;
       cityInput.value = "";
 
@@ -641,14 +577,14 @@
           history[0].lat,
           history[0].lon,
           history[0].displayName,
-          formatHistoryLabel(history[0])
+          getHistoryLabel(history[0])
         );
       } else {
         loadWeather(
           DEFAULT_LOCATION.lat,
           DEFAULT_LOCATION.lon,
           DEFAULT_LOCATION.displayName,
-          DEFAULT_LOCATION.shortLabel
+          "São Paulo"
         );
       }
     });

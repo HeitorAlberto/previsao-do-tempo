@@ -6,7 +6,7 @@
   <title>Previsão Hora a Hora - ECMWF IFS</title>
   <link rel="stylesheet" href="styles.css" />
 </head>
-<body>
+<body class="hourly-page">
   <header class="sticky-header">
     <div class="sticky-header-inner">
       <div>
@@ -24,7 +24,23 @@
       <button type="button" class="slot-btn" data-slot="12">12h</button>
       <button type="button" class="slot-btn" data-slot="18">18h</button>
     </nav>
-    <section id="hoursList" class="hours-list"></section>
+
+    <div class="hourly-table-wrap">
+      <table id="hourlyTable">
+        <thead>
+          <tr>
+            <th>Hora</th>
+            <th>Nebulosidade</th>
+            <th>Temperatura</th>
+            <th>Chuva</th>
+            <th>Rajadas de vento</th>
+          </tr>
+        </thead>
+        <tbody id="hoursTableBody"></tbody>
+      </table>
+      <p id="periodRainSummary" class="period-rain-summary hidden"></p>
+      <p id="emptyMsg" class="empty-msg hidden"></p>
+    </div>
   </main>
 
   <script>
@@ -73,12 +89,29 @@
       });
     }
 
+    function showEmptyMessage(message) {
+      const tableEl = document.getElementById("hourlyTable");
+      const tbodyEl = document.getElementById("hoursTableBody");
+      const summaryEl = document.getElementById("periodRainSummary");
+      const emptyEl = document.getElementById("emptyMsg");
+
+      tbodyEl.innerHTML = "";
+      tableEl.classList.add("hidden");
+      summaryEl.classList.add("hidden");
+      emptyEl.textContent = message;
+      emptyEl.classList.remove("hidden");
+    }
+
     function renderHoursForSlot(slot) {
       currentSlot = slot;
       setActiveSlotButton(slot);
 
-      const listEl = document.getElementById("hoursList");
-      listEl.innerHTML = "";
+      const tableEl = document.getElementById("hourlyTable");
+      const tbodyEl = document.getElementById("hoursTableBody");
+      const summaryEl = document.getElementById("periodRainSummary");
+      const emptyEl = document.getElementById("emptyMsg");
+
+      tbodyEl.innerHTML = "";
 
       const range = SLOT_RANGES[slot] || SLOT_RANGES[0];
       const filtered = currentHoursList.filter(
@@ -86,75 +119,64 @@
       );
 
       if (filtered.length === 0) {
-        listEl.innerHTML = `<p class="empty-msg">Dados horários indisponíveis para este intervalo.</p>`;
+        showEmptyMessage("Dados horários indisponíveis para este intervalo.");
         return;
       }
 
+      emptyEl.classList.add("hidden");
+      tableEl.classList.remove("hidden");
+
       const localHour = getLocalCurrentHour();
+      let totalRain = 0;
 
       filtered.forEach((h) => {
         const hourNum = Number(h.hour);
         const isCurrentHour = hourNum === localHour;
+        const precipVal = h.precip !== null && h.precip !== undefined && !Number.isNaN(Number(h.precip))
+          ? Number(h.precip)
+          : 0;
+        totalRain += precipVal;
 
-        const card = document.createElement("div");
-        card.className = isCurrentHour ? "hour-card current-hour" : "hour-card";
+        const tr = document.createElement("tr");
+        if (isCurrentHour) {
+          tr.classList.add("current-hour-row");
+        }
 
         const timeStr = `${String(hourNum).padStart(2, "0")}:00`;
-        const tempStr = h.temp !== null && h.temp !== undefined ? `${Math.round(h.temp)}°C` : "--";
-        const rainStr = h.precip !== null && h.precip !== undefined ? `${h.precip.toFixed(1)} mm` : "0.0 mm";
+        const tempStr = h.temp !== null && h.temp !== undefined ? `${Math.round(h.temp)}°` : "--";
+        const rainStr = `${precipVal.toFixed(1)}`;
         const gustStr = h.gusts !== null && h.gusts !== undefined ? `${Math.round(h.gusts)} km/h` : "--";
         const hasThunder = h.hasThunderstorm ?? isThunderstormCode(h.weatherCode);
         const cloudInfo = getCloudInfo(h.cloud ?? 0, hasThunder);
 
-        const leadDiv = document.createElement("div");
-        leadDiv.className = "hour-lead";
+        const tdHour = document.createElement("td");
+        tdHour.textContent = timeStr;
 
-        const timeDiv = document.createElement("div");
-        timeDiv.className = "hour-time";
-        timeDiv.textContent = timeStr;
+        const tdCloud = document.createElement("td");
+        tdCloud.className = cloudInfo.className;
+        tdCloud.textContent = cloudInfo.label;
 
-        const badgeDiv = document.createElement("div");
-        badgeDiv.className = `hour-cloud-badge ${cloudInfo.className}`;
-        badgeDiv.textContent = cloudInfo.label;
+        const tdTemp = document.createElement("td");
+        tdTemp.textContent = tempStr;
 
-        leadDiv.appendChild(timeDiv);
-        leadDiv.appendChild(badgeDiv);
+        const tdRain = document.createElement("td");
+        tdRain.className = "rain-val";
+        tdRain.textContent = rainStr;
 
-        if (isCurrentHour) {
-          const nowTag = document.createElement("span");
-          nowTag.className = "current-hour-tag";
-          nowTag.textContent = "Agora";
-          leadDiv.appendChild(nowTag);
-        }
+        const tdGust = document.createElement("td");
+        tdGust.textContent = gustStr;
 
-        const metricsDiv = document.createElement("div");
-        metricsDiv.className = "hour-metrics";
+        tr.appendChild(tdHour);
+        tr.appendChild(tdCloud);
+        tr.appendChild(tdTemp);
+        tr.appendChild(tdRain);
+        tr.appendChild(tdGust);
 
-        const makeMetric = (label, val, extraClass = "") => {
-          const item = document.createElement("div");
-          item.className = "metric-item";
-
-          const lbl = document.createElement("span");
-          lbl.className = "metric-label";
-          lbl.textContent = label;
-
-          const v = document.createElement("span");
-          v.className = `metric-val ${extraClass}`.trim();
-          v.textContent = val;
-
-          item.appendChild(lbl);
-          item.appendChild(v);
-          return item;
-        };
-
-        metricsDiv.appendChild(makeMetric("Temperatura", tempStr));
-        metricsDiv.appendChild(makeMetric("Chuva", rainStr, "rain"));
-        metricsDiv.appendChild(makeMetric("Rajadas de vento", gustStr));
-
-        card.appendChild(leadDiv);
-        card.appendChild(metricsDiv);
-        listEl.appendChild(card);
+        tbodyEl.appendChild(tr);
       });
+
+      summaryEl.textContent = `Chuva acumulada: ${totalRain.toFixed(1)} mm`;
+      summaryEl.classList.remove("hidden");
     }
 
     function initSlotButtons() {
@@ -174,13 +196,12 @@
       const tabId = params.get("id");
       const titleEl = document.getElementById("pageTitle");
       const subtitleEl = document.getElementById("pageSubtitle");
-      const listEl = document.getElementById("hoursList");
       const slotBar = document.getElementById("slotBar");
 
       if (!tabId) {
         slotBar.style.display = "none";
         subtitleEl.textContent = "Nenhum dia selecionado.";
-        listEl.innerHTML = `<p class="empty-msg">Abra esta página clicando em um dia na tabela principal.</p>`;
+        showEmptyMessage("Abra esta página clicando em um dia na tabela principal.");
         return;
       }
 
@@ -195,17 +216,17 @@
       if (!payload || !Array.isArray(payload.hoursList)) {
         slotBar.style.display = "none";
         subtitleEl.textContent = "Dados não encontrados ou expirados.";
-        listEl.innerHTML = `<p class="empty-msg">Não foi possível localizar os dados horários deste dia.</p>`;
+        showEmptyMessage("Não foi possível localizar os dados horários deste dia.");
         return;
       }
 
       document.title = `${payload.dateLabel} - ${payload.cityName}`;
       titleEl.textContent = payload.dateLabel;
-      subtitleEl.textContent = `${payload.cityName} • Detalhamento hora a hora (ECMWF IFS)`;
+      subtitleEl.textContent = payload.cityName;
 
       if (payload.hoursList.length === 0) {
         slotBar.style.display = "none";
-        listEl.innerHTML = `<p class="empty-msg">Dados horários indisponíveis para este dia.</p>`;
+        showEmptyMessage("Dados horários indisponíveis para este dia.");
         return;
       }
 
