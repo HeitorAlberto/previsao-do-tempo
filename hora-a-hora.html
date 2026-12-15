@@ -44,6 +44,7 @@
   </main>
 
   <script>
+    const SLOTS_ORDER = [0, 6, 12, 18];
     const SLOT_RANGES = {
       0: { start: 0, end: 5 },
       6: { start: 6, end: 11 },
@@ -51,11 +52,24 @@
       18: { start: 18, end: 23 }
     };
 
+    const BACKUP_STORAGE_KEY = "ecmwf_location_backups_v2";
+    const TAB_PAYLOAD_PREFIX = "ecmwf_hourly_tab_";
+    const diasSemana = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
+
     let currentHoursList = [];
     let currentSlot = 0;
+    let currentPayload = null;
 
     function getLocalCurrentHour() {
       return new Date().getHours();
+    }
+
+    function getLocalTodayStr() {
+      const now = new Date();
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, "0");
+      const d = String(now.getDate()).padStart(2, "0");
+      return `${y}-${m}-${d}`;
     }
 
     function getSlotForHour(hour) {
@@ -80,6 +94,132 @@
         result.label += " ⚡️";
       }
       return result;
+    }
+
+    function formatarData(dateStr, dayOrder) {
+      const [ano, mes, dia] = dateStr.split("-").map(Number);
+      const dateObj = new Date(ano, mes - 1, dia);
+      const dayOfWeek = dateObj.getDay();
+      const diaSemana = diasSemana[dayOfWeek];
+      const dataMes = `${String(dia).padStart(2, "0")}/${String(mes).padStart(2, "0")}`;
+      return `(${dayOrder}) ${diaSemana}, ${dataMes}`;
+    }
+
+    function getLocationKey(lat, lon) {
+      return `${Number(lat).toFixed(4)}_${Number(lon).toFixed(4)}`;
+    }
+
+    function getBackupForCurrentLocation() {
+      if (!currentPayload) return null;
+      try {
+        const raw = localStorage.getItem(BACKUP_STORAGE_KEY);
+        const backups = raw ? JSON.parse(raw) : {};
+
+        if (currentPayload.lat !== null && currentPayload.lat !== undefined &&
+            currentPayload.lon !== null && currentPayload.lon !== undefined) {
+          const byCoords = backups[getLocationKey(currentPayload.lat, currentPayload.lon)];
+          if (byCoords && byCoords.data) return byCoords.data;
+        }
+
+        // Fallback por nome da cidade (resolve arredondamento 0.25° da grade ECMWF)
+        for (const key of Object.keys(backups)) {
+          const entry = backups[key];
+          if (entry && entry.displayName === currentPayload.cityName && entry.data) {
+            return entry.data;
+          }
+        }
+      } catch (e) {}
+      return null;
+    }
+
+    function resolveCurrentDayIndex(weatherData) {
+      if (typeof currentPayload?.dayIndex === "number") {
+        return currentPayload.dayIndex;
+      }
+
+      const times = weatherData?.daily?.time;
+      if (!Array.isArray(times)) return -1;
+
+      // Extrai "DD/MM" de "(1) ter, 15/12" caso dayIndex não tenha vindo do index.html
+      const match = String(currentPayload?.dateLabel || "").match(/(\d{2})\/(\d{2})/);
+      if (match) {
+        const ddMm = `${match[2]}-${match[1]}`; // MM-DD
+        const found = times.findIndex((d) => d.endsWith(ddMm));
+        if (found !== -1) return found;
+      }
+
+      return -1;
+    }
+
+    function buildDayPayloadFromBackup(weatherData, targetIndex) {
+      const daily = weatherData?.daily;
+      const hourly = weatherData?.hourly;
+      if (!daily || !hourly || !Array.isArray(daily.time)) return null;
+      if (targetIndex < 0 || targetIndex >= daily.time.length) return null;
+
+      const dateStr = daily.time[targetIndex];
+      const todayStr = getLocalTodayStr();
+
+      // Impede voltar para dias anteriores a hoje
+      if (dateStr < todayStr) return null;
+
+      // Calcula a ordem exibida a partir de hoje
+      const firstValidIndex = daily.time.findIndex((d) => d >= todayStr);
+      const dayOrder = firstValidIndex !== -1 ? targetIndex - firstValidIndex + 1 : targetIndex + 1;
+      const dateLabel = formatarData(dateStr, dayOrder);
+
+      const hoursList = [];
+      hourly.time.forEach((isoTime, idx) => {
+        const [datePart, timePart] = isoTime.split("T");
+        if (datePart !== dateStr) return;
+
+        const hour = parseInt(timePart.split(":")[0], 10);
+        const wCode = hourly.weather_code ? hourly.weather_code[idx] : null;
+
+        hoursList.push({
+          hour,
+          temp: hourly.temperature_2m ? hourly.temperature_2m[idx] : null,
+          precip: hourly.precipitation ? hourly.precipitation[idx] : null,
+          cloud: hourly.cloud_cover ? hourly.cloud_cover[idx] : 0,
+          gusts: hourly.wind_gusts_10m ? hourly.wind_gusts_10m[idx] : null,
+          weatherCode: wCode,
+          hasThunderstorm: isThunderstormCode(wCode)
+        });
+      });
+
+      return {
+        dateLabel,
+        cityName: currentPayload.cityName,
+        hoursList,
+        lat: currentPayload.lat ?? null,
+        lon: currentPayload.lon ?? null,
+        dayIndex: targetIndex,
+        createdAt: Date.now()
+      };
+    }
+
+    function navigateToAdjacentDay(dayOffset, targetSlot) {
+      const weatherData = getBackupForCurrentLocation();
+      if (!weatherData) return;
+
+      const currentIdx = resolveCurrentDayIndex(weatherData);
+      if (currentIdx === -1) return;
+
+      const targetIndex = currentIdx + dayOffset;
+      const nextPayload = buildDayPayloadFromBackup(weatherData, targetIndex);
+      if (!nextPayload) return;
+
+      const newTabId = `${TAB_PAYLOAD_PREFIX}${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
+      try {
+        localStorage.setItem(newTabId, JSON.stringify(nextPayload));
+      } catch (e) {
+        return;
+      }
+
+      const url = new URL(window.location.href);
+      url.searchParams.set("id", newTabId);
+      url.searchParams.set("slot", targetSlot);
+      window.location.href = url.toString();
     }
 
     function setActiveSlotButton(slot) {
@@ -179,6 +319,44 @@
       summaryEl.classList.remove("hidden");
     }
 
+    function stepSlot(direction) {
+      if (!currentHoursList || currentHoursList.length === 0) return;
+
+      const currentIndex = SLOTS_ORDER.indexOf(currentSlot);
+      if (currentIndex === -1) return;
+
+      const nextIndex = currentIndex + direction;
+
+      if (nextIndex >= 0 && nextIndex < SLOTS_ORDER.length) {
+        renderHoursForSlot(SLOTS_ORDER[nextIndex]);
+        return;
+      }
+
+      if (nextIndex >= SLOTS_ORDER.length) {
+        navigateToAdjacentDay(1, 0);
+        return;
+      }
+
+      if (nextIndex < 0) {
+        navigateToAdjacentDay(-1, 18);
+      }
+    }
+
+    function initKeyboardNavigation() {
+      document.addEventListener("keydown", (e) => {
+        if (e.ctrlKey || e.altKey || e.metaKey) return;
+        if (["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName)) return;
+
+        if (e.key === "ArrowRight") {
+          e.preventDefault();
+          stepSlot(1);
+        } else if (e.key === "ArrowLeft") {
+          e.preventDefault();
+          stepSlot(-1);
+        }
+      });
+    }
+
     function initSlotButtons() {
       const buttons = document.querySelectorAll("#slotBar .slot-btn");
       buttons.forEach((btn) => {
@@ -191,9 +369,12 @@
 
     function renderHourlyPage() {
       initSlotButtons();
+      initKeyboardNavigation();
 
       const params = new URLSearchParams(window.location.search);
       const tabId = params.get("id");
+      const slotParam = params.get("slot");
+
       const titleEl = document.getElementById("pageTitle");
       const subtitleEl = document.getElementById("pageSubtitle");
       const slotBar = document.getElementById("slotBar");
@@ -220,6 +401,7 @@
         return;
       }
 
+      currentPayload = payload;
       document.title = `${payload.dateLabel} - ${payload.cityName}`;
       titleEl.textContent = payload.dateLabel;
       subtitleEl.textContent = payload.cityName;
@@ -231,7 +413,12 @@
       }
 
       currentHoursList = payload.hoursList;
-      currentSlot = getSlotForHour(getLocalCurrentHour());
+
+      const parsedSlot = slotParam !== null ? Number(slotParam) : NaN;
+      currentSlot = SLOTS_ORDER.includes(parsedSlot)
+        ? parsedSlot
+        : getSlotForHour(getLocalCurrentHour());
+
       renderHoursForSlot(currentSlot);
     }
 

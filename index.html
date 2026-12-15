@@ -132,7 +132,7 @@
     }
 
     // --- ABRIR DADOS HORA A HORA NA MESMA ABA (hora-a-hora.html) ---
-    function openHourlyInSameTab(dateLabel, cityName, hoursList) {
+    function openHourlyInSameTab(dateLabel, cityName, hoursList, meta = {}) {
       cleanupOldHourlyTabs();
 
       const tabId = `${TAB_PAYLOAD_PREFIX}${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
@@ -140,6 +140,9 @@
         dateLabel,
         cityName,
         hoursList,
+        lat: meta.lat ?? null,
+        lon: meta.lon ?? null,
+        dayIndex: meta.dayIndex ?? null,
         createdAt: Date.now()
       };
 
@@ -483,7 +486,7 @@
 
       const cached = getValidBackup(lat, lon);
       if (cached) {
-        renderTable(cached.data, displayName);
+        renderTable(cached.data, displayName, { lat, lon });
         return;
       }
 
@@ -509,20 +512,20 @@
         const data = await response.json();
         saveLocationBackup(lat, lon, displayName, data);
 
-        renderTable(data, displayName);
+        renderTable(data, displayName, { lat, lon });
       } catch (error) {
         console.error(error);
         const backups = loadAllBackups();
         const fallback = backups[getLocationKey(lat, lon)];
         if (fallback && fallback.data) {
-          renderTable(fallback.data, displayName);
+          renderTable(fallback.data, displayName, { lat, lon });
           return;
         }
         statusMsg.textContent = "Erro ao carregar dados meteorológicos. Tente novamente.";
       }
     }
 
-    function renderTable(data, displayName) {
+    function renderTable(data, displayName, coords = {}) {
       const daily = data.daily;
       const hourly = data.hourly;
 
@@ -548,6 +551,9 @@
       });
 
       weatherTableBody.innerHTML = "";
+
+      const resolvedLat = coords.lat ?? data.latitude ?? null;
+      const resolvedLon = coords.lon ?? data.longitude ?? null;
 
       daily.time.forEach((dateStr, i) => {
         const diaData = formatarData(dateStr, i + 1);
@@ -575,7 +581,11 @@
         const tr = document.createElement("tr");
         tr.title = "Clique para ver a previsão hora a hora";
         tr.addEventListener("click", () => {
-          openHourlyInSameTab(diaData.text, displayName, dayHours);
+          openHourlyInSameTab(diaData.text, displayName, dayHours, {
+            lat: resolvedLat,
+            lon: resolvedLon,
+            dayIndex: i
+          });
         });
 
         const tdDate = document.createElement("td");
