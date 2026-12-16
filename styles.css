@@ -206,6 +206,8 @@ table {
   border-collapse: collapse;
   text-align: center;
   font-size: 0.92rem;
+  border: 2px solid #eaeaea;
+  margin-bottom: 20px;
 }
 
 th,
