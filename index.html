@@ -34,13 +34,13 @@
         <h2 id="cityNameDisplay">--</h2>
       </div>
 
-      <!-- Título separado da Tabela 1 -->
+      <!-- Título separado da Tabela 1 (Previsão 15 dias) -->
       <div class="section-title-row">
         <h3>Previsão 15 dias</h3>
         <span class="table-hint">Clique em uma linha para detalhes</span>
       </div>
 
-      <!-- Tabela Consolidada -->
+      <!-- Tabela Consolidada 15 dias -->
       <div class="table-card">
         <table>
           <thead>
@@ -57,24 +57,28 @@
         </table>
       </div>
 
-      <!-- Título separado da Tabela 2 -->
+      <!-- Título separado da Tabela 2 (Previsão semanal até 45 dias) -->
       <div class="section-title-row">
-        <h3>Resumo até 15 dias</h3>
+        <h3>Previsão semanal (até 45 dias)</h3>
+        <span class="table-hint">Modelo Sazonal ECMWF</span>
       </div>
 
-      <!-- Resumo até 15 dias -->
+      <!-- Tabela de Longo Prazo -->
       <div class="table-card summary-card">
         <table>
           <thead>
             <tr>
-              <th>Período</th>
+              <th>Semanas</th>
               <th>Chuva acumulada</th>
               <th>Menor min</th>
               <th>Maior max</th>
             </tr>
           </thead>
-          <tbody id="summaryTableBody"></tbody>
+          <tbody id="longTermTableBody"></tbody>
         </table>
+        <p id="acumulado-45-dias" style="color:blue; font-weight: bolder;"></p>
+        <p style="margin-top: 10px; margin-bottom: 10px;">Os dados são sempre de Segunda a Domingo.</p>
+        <p>A primeira linha conta de HOJE até o Domingo mais próximo.</p>
       </div>
     </div>
   </div>
@@ -87,12 +91,14 @@
     const weatherContent = document.getElementById("weatherContent");
     const cityNameDisplay = document.getElementById("cityNameDisplay");
     const weatherTableBody = document.getElementById("weatherTableBody");
-    const summaryTableBody = document.getElementById("summaryTableBody");
+    const longTermTableBody = document.getElementById("longTermTableBody");
+    const acumulado45DiasEl = document.getElementById("acumulado-45-dias");
 
-    const BACKUP_STORAGE_KEY = "ecmwf_location_backups_v2";
+    const BACKUP_STORAGE_KEY = "ecmwf_location_backups_v5";
     const HISTORY_STORAGE_KEY = "ecmwf_search_history_v1";
     const TAB_PAYLOAD_PREFIX = "ecmwf_hourly_tab_";
     const VALIDITY_HOURS = [0, 6, 12, 18];
+    const LONG_TERM_MAX_DAYS = 45;
 
     const DEFAULT_LOCATION = {
       lat: -23.5505,
@@ -286,7 +292,7 @@
       return null;
     }
 
-    function saveLocationBackup(lat, lon, displayName, data) {
+    function saveLocationBackup(lat, lon, displayName, data, seasonalData = null) {
       const backups = loadAllBackups();
       const key = getLocationKey(lat, lon);
       const now = new Date();
@@ -296,7 +302,8 @@
         lon: Number(lon),
         displayName,
         savedAt: now.getTime(),
-        data
+        data,
+        seasonalData
       };
 
       saveAllBackups(backups);
@@ -428,26 +435,79 @@
       };
     }
 
-    function renderSummaryTable(daily) {
-      const precipList = Array.isArray(daily?.precipitation_sum) ? daily.precipitation_sum : [];
-      const minList = Array.isArray(daily?.temperature_2m_min) ? daily.temperature_2m_min : [];
-      const maxList = Array.isArray(daily?.temperature_2m_max) ? daily.temperature_2m_max : [];
+    function formatarDiaMes(dateStr) {
+      const [, mes, dia] = dateStr.split("-").map(Number);
+      return `${String(dia).padStart(2, "0")}/${String(mes).padStart(2, "0")}`;
+    }
 
-      const periods = [5, 10, 15];
-      summaryTableBody.innerHTML = "";
+    // --- RENDERIZAÇÃO DA TABELA DE LONGO PRAZO (ATÉ 45 DIAS: 1ª LINHA ATÉ DOMINGO; DEMAIS SEG A DOM) ---
+    function renderLongTermTable(seasonalData) {
+      longTermTableBody.innerHTML = "";
+      if (acumulado45DiasEl) {
+        acumulado45DiasEl.textContent = "";
+      }
 
-      periods.forEach((days) => {
-        const rainSum = precipList
-          .slice(0, days)
-          .reduce((acc, val) => acc + (val !== null && val !== undefined && !Number.isNaN(Number(val)) ? Number(val) : 0), 0);
+      const daily = seasonalData?.daily;
+      if (!daily || !Array.isArray(daily.time) || daily.time.length === 0) {
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = 4;
+        td.textContent = "Dados de longo prazo indisponíveis no momento.";
+        tr.appendChild(td);
+        longTermTableBody.appendChild(tr);
+        if (acumulado45DiasEl) {
+          acumulado45DiasEl.textContent = "Acumulado em 45 dias: --";
+        }
+        return;
+      }
 
-        const validMins = minList
-          .slice(0, days)
+      const times = daily.time.slice(0, LONG_TERM_MAX_DAYS);
+      const precipList = (daily.precipitation_sum || []).slice(0, LONG_TERM_MAX_DAYS);
+      const minList = (daily.temperature_2m_min || []).slice(0, LONG_TERM_MAX_DAYS);
+      const maxList = (daily.temperature_2m_max || []).slice(0, LONG_TERM_MAX_DAYS);
+
+      let total45Rain = 0;
+      let valid45DaysCount = 0;
+      for (let idx = 0; idx < times.length; idx++) {
+        const val = precipList[idx];
+        if (val !== null && val !== undefined && !Number.isNaN(Number(val))) {
+          total45Rain += Number(val);
+          valid45DaysCount += 1;
+        }
+      }
+
+      if (acumulado45DiasEl) {
+        const diasLabel = valid45DaysCount === LONG_TERM_MAX_DAYS
+          ? "45 dias"
+          : `${valid45DaysCount} dias (até 45 dias)`;
+        acumulado45DiasEl.textContent = `Chuva acumulada: ${total45Rain.toFixed(1)} mm`;
+      }
+
+      let weekCount = 0;
+
+      function buildWeekRow(periodoStr, startIdx, endIdxInclusive) {
+        const weekPrecip = precipList.slice(startIdx, endIdxInclusive + 1);
+        const weekMin = minList.slice(startIdx, endIdxInclusive + 1);
+        const weekMax = maxList.slice(startIdx, endIdxInclusive + 1);
+
+        const hasValidData = weekMax.some(
+          (v) => v !== null && v !== undefined && !Number.isNaN(Number(v))
+        );
+        if (!hasValidData) return null;
+
+        weekCount += 1;
+
+        const rainSum = weekPrecip.reduce(
+          (acc, val) =>
+            acc + (val !== null && val !== undefined && !Number.isNaN(Number(val)) ? Number(val) : 0),
+          0
+        );
+
+        const validMins = weekMin
           .filter((val) => val !== null && val !== undefined && !Number.isNaN(Number(val)))
           .map((val) => Math.round(Number(val)));
 
-        const validMaxs = maxList
-          .slice(0, days)
+        const validMaxs = weekMax
           .filter((val) => val !== null && val !== undefined && !Number.isNaN(Number(val)))
           .map((val) => Math.round(Number(val)));
 
@@ -457,7 +517,7 @@
         const tr = document.createElement("tr");
 
         const tdPeriod = document.createElement("td");
-        tdPeriod.textContent = `${days} dias`;
+        tdPeriod.textContent = `(${weekCount}) ${periodoStr}`;
 
         const tdRain = document.createElement("td");
         tdRain.className = "rain-val";
@@ -476,8 +536,38 @@
         tr.appendChild(tdMin);
         tr.appendChild(tdMax);
 
-        summaryTableBody.appendChild(tr);
-      });
+        return tr;
+      }
+
+      // 1. Primeira linha: de hoje (índice 0) até o domingo mais próximo (getDay() === 0)
+      let firstSundayIdx = -1;
+      for (let i = 0; i < times.length; i++) {
+        const [ano, mes, dia] = times[i].split("-").map(Number);
+        const dateObj = new Date(ano, mes - 1, dia);
+        if (dateObj.getDay() === 0) {
+          firstSundayIdx = i;
+          break;
+        }
+      }
+
+      if (firstSundayIdx === -1) return;
+
+      const firstPeriodLabel = `até ${formatarDiaMes(times[firstSundayIdx])}`;
+      const firstRow = buildWeekRow(firstPeriodLabel, 0, firstSundayIdx);
+      if (firstRow) {
+        longTermTableBody.appendChild(firstRow);
+      }
+
+      // 2. Semanas seguintes: sempre de segunda a domingo (blocos de 7 dias) até 45 dias
+      const nextMondayIdx = firstSundayIdx + 1;
+      for (let i = nextMondayIdx; i + 6 < times.length; i += 7) {
+        const weekStart = times[i];
+        const weekEnd = times[i + 6];
+        const periodoStr = `${formatarDiaMes(weekStart)} a ${formatarDiaMes(weekEnd)}`;
+        const row = buildWeekRow(periodoStr, i, i + 6);
+        if (!row) break;
+        longTermTableBody.appendChild(row);
+      }
     }
 
     async function loadWeather(lat, lon, displayName, label = "") {
@@ -485,17 +575,17 @@
       addToSearchHistory(lat, lon, displayName, label);
 
       const cached = getValidBackup(lat, lon);
-      if (cached) {
-        renderTable(cached.data, displayName, { lat, lon });
+      if (cached && cached.seasonalData) {
+        renderTable(cached.data, cached.seasonalData, displayName, { lat, lon });
         return;
       }
 
-      statusMsg.textContent = "Carregando dados de alta resolução ECMWF...";
+      statusMsg.textContent = "Carregando dados de alta resolução ECMWF e longo prazo...";
       statusMsg.classList.remove("hidden");
       weatherContent.classList.add("hidden");
 
       try {
-        const params = new URLSearchParams({
+        const forecastParams = new URLSearchParams({
           latitude: lat,
           longitude: lon,
           models: "ecmwf_ifs",
@@ -505,27 +595,43 @@
           forecast_days: 15
         });
 
-        const url = `https://api.open-meteo.com/v1/forecast?${params.toString()}`;
-        const response = await fetch(url);
-        if (!response.ok) throw new Error("Falha na requisição à API Open-Meteo");
+        const seasonalParams = new URLSearchParams({
+          latitude: lat,
+          longitude: lon,
+          daily: "temperature_2m_max,temperature_2m_min,precipitation_sum",
+          timezone: "auto",
+          forecast_days: LONG_TERM_MAX_DAYS
+        });
 
-        const data = await response.json();
-        saveLocationBackup(lat, lon, displayName, data);
+        const forecastUrl = `https://api.open-meteo.com/v1/forecast?${forecastParams.toString()}`;
+        const seasonalUrl = `https://seasonal-api.open-meteo.com/v1/seasonal?${seasonalParams.toString()}`;
 
-        renderTable(data, displayName, { lat, lon });
+        const [forecastRes, seasonalRes] = await Promise.all([
+          fetch(forecastUrl),
+          fetch(seasonalUrl).catch(() => null)
+        ]);
+
+        if (!forecastRes.ok) throw new Error("Falha na requisição à API Open-Meteo");
+
+        const data = await forecastRes.json();
+        const seasonalData = seasonalRes && seasonalRes.ok ? await seasonalRes.json() : null;
+
+        saveLocationBackup(lat, lon, displayName, data, seasonalData);
+
+        renderTable(data, seasonalData, displayName, { lat, lon });
       } catch (error) {
         console.error(error);
         const backups = loadAllBackups();
         const fallback = backups[getLocationKey(lat, lon)];
         if (fallback && fallback.data) {
-          renderTable(fallback.data, displayName, { lat, lon });
+          renderTable(fallback.data, fallback.seasonalData || null, displayName, { lat, lon });
           return;
         }
         statusMsg.textContent = "Erro ao carregar dados meteorológicos. Tente novamente.";
       }
     }
 
-    function renderTable(data, displayName, coords = {}) {
+    function renderTable(data, seasonalData, displayName, coords = {}) {
       const daily = data.daily;
       const hourly = data.hourly;
 
@@ -623,7 +729,7 @@
         weatherTableBody.appendChild(tr);
       });
 
-      renderSummaryTable(daily);
+      renderLongTermTable(seasonalData);
 
       cityNameDisplay.textContent = displayName;
       cityInput.value = "";
