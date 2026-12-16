@@ -60,7 +60,7 @@
       <!-- Título separado da Tabela 2 (Previsão semanal até 45 dias) -->
       <div class="section-title-row">
         <h3>Previsão semanal (até 45 dias)</h3>
-        <span class="table-hint">Modelo Sazonal ECMWF</span>
+        <span class="table-hint">Modelo ECMWF EC46 (Ensemble Mean)</span>
       </div>
 
       <!-- Tabela de Longo Prazo -->
@@ -94,7 +94,7 @@
     const longTermTableBody = document.getElementById("longTermTableBody");
     const acumulado45DiasEl = document.getElementById("acumulado-45-dias");
 
-    const BACKUP_STORAGE_KEY = "ecmwf_location_backups_v5";
+    const BACKUP_STORAGE_KEY = "ecmwf_location_backups_v6";
     const HISTORY_STORAGE_KEY = "ecmwf_search_history_v1";
     const TAB_PAYLOAD_PREFIX = "ecmwf_hourly_tab_";
     const VALIDITY_HOURS = [0, 6, 12, 18];
@@ -605,7 +605,8 @@
         const seasonalParams = new URLSearchParams({
           latitude: lat,
           longitude: lon,
-          daily: "temperature_2m_max,temperature_2m_min,precipitation_sum",
+          models: "ecmwf_ec46_ensemble_mean",
+          daily: "temperature_2m_min,temperature_2m_max,precipitation_sum",
           timezone: "auto",
           forecast_days: LONG_TERM_MAX_DAYS
         });
