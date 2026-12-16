@@ -70,8 +70,8 @@
             <tr>
               <th>Semanas</th>
               <th>Chuva acumulada</th>
-              <th>Menor min</th>
-              <th>Maior max</th>
+              <th>Mínimas</th>
+              <th>Máximas</th>
             </tr>
           </thead>
           <tbody id="longTermTableBody"></tbody>
@@ -440,6 +440,18 @@
       return `${String(dia).padStart(2, "0")}/${String(mes).padStart(2, "0")}`;
     }
 
+    function formatTempRange(values) {
+      if (!Array.isArray(values) || values.length === 0) {
+        return { text: "--", colorRef: null };
+      }
+      const low = Math.min(...values);
+      const high = Math.max(...values);
+      if (low === high) {
+        return { text: `${low}°`, colorRef: low };
+      }
+      return { text: `${low}° - ${high}°`, colorRef: high };
+    }
+
     // --- RENDERIZAÇÃO DA TABELA DE LONGO PRAZO (ATÉ 45 DIAS: 1ª LINHA ATÉ DOMINGO; DEMAIS SEG A DOM) ---
     function renderLongTermTable(seasonalData) {
       longTermTableBody.innerHTML = "";
@@ -467,19 +479,14 @@
       const maxList = (daily.temperature_2m_max || []).slice(0, LONG_TERM_MAX_DAYS);
 
       let total45Rain = 0;
-      let valid45DaysCount = 0;
       for (let idx = 0; idx < times.length; idx++) {
         const val = precipList[idx];
         if (val !== null && val !== undefined && !Number.isNaN(Number(val))) {
           total45Rain += Number(val);
-          valid45DaysCount += 1;
         }
       }
 
       if (acumulado45DiasEl) {
-        const diasLabel = valid45DaysCount === LONG_TERM_MAX_DAYS
-          ? "45 dias"
-          : `${valid45DaysCount} dias (até 45 dias)`;
         acumulado45DiasEl.textContent = `Chuva acumulada: ${total45Rain.toFixed(1)} mm`;
       }
 
@@ -511,8 +518,8 @@
           .filter((val) => val !== null && val !== undefined && !Number.isNaN(Number(val)))
           .map((val) => Math.round(Number(val)));
 
-        const lowestMin = validMins.length > 0 ? Math.min(...validMins) : null;
-        const highestMax = validMaxs.length > 0 ? Math.max(...validMaxs) : null;
+        const minRange = formatTempRange(validMins);
+        const maxRange = formatTempRange(validMaxs);
 
         const tr = document.createElement("tr");
 
@@ -524,12 +531,12 @@
         tdRain.textContent = `${rainSum.toFixed(1)} mm`;
 
         const tdMin = document.createElement("td");
-        tdMin.className = `temp-cell ${getTempClass(lowestMin)}`;
-        tdMin.textContent = lowestMin !== null ? `${lowestMin}°` : "--";
+        tdMin.className = `temp-cell ${getTempClass(minRange.colorRef)}`;
+        tdMin.textContent = minRange.text;
 
         const tdMax = document.createElement("td");
-        tdMax.className = `temp-cell ${getTempClass(highestMax)}`;
-        tdMax.textContent = highestMax !== null ? `${highestMax}°` : "--";
+        tdMax.className = `temp-cell ${getTempClass(maxRange.colorRef)}`;
+        tdMax.textContent = maxRange.text;
 
         tr.appendChild(tdPeriod);
         tr.appendChild(tdRain);
