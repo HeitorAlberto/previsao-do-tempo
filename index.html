@@ -10,7 +10,7 @@
   <div class="container">
     <header>
       <h1>Previsão do tempo</h1>
-      <p>Dados via Open-Meteo • Modelo ECMWF IFS 0.25°</p>
+      <p>Dados via Open-Meteo • Modelo ECMWF</p>
     </header>
 
     <div class="search-wrapper">
@@ -34,13 +34,11 @@
         <h2 id="cityNameDisplay">--</h2>
       </div>
 
-      <!-- Nova Tabela: Na sequência... (Hora atual + 5 horas = 6 linhas) -->
       <div class="section-title-row">
-        <h3>Na sequência...</h3>
-        <span class="table-hint">Hora atual e próximas 5 horas</span>
+        <h3>Nas próximas horas</h3>
       </div>
 
-      <div class="table-card">
+      <div class="table-card" style="margin-bottom: 50px;">
         <table>
           <thead>
             <tr>
@@ -55,10 +53,8 @@
         </table>
       </div>
 
-      <!-- Título separado da Tabela 1 (Previsão 15 dias) -->
       <div class="section-title-row">
-        <h3>Previsão 15 dias</h3>
-        <span class="table-hint">Clique em uma linha para detalhes</span>
+        <h3>Previsão diária</h3>
       </div>
 
       <!-- Tabela Consolidada 15 dias -->
@@ -78,10 +74,11 @@
         </table>
       </div>
 
+      <p style="margin-top: 5px; margin-bottom: 50px;">O modelo IFS do ECMWF é atualizado a cada 6 horas e tem resolução de 9 km.</p>
+
       <!-- Título separado da Tabela 2 (Previsão semanal até 45 dias) -->
       <div class="section-title-row">
-        <h3>Previsão semanal (até 45 dias)</h3>
-        <span class="table-hint">Modelo ECMWF EC46 (Ensemble Mean)</span>
+        <h3>Previsão semanal (45 dias)</h3>
       </div>
 
       <!-- Tabela de Longo Prazo -->
@@ -99,6 +96,7 @@
         </table>
       </div>
       <p id="acumulado-45-dias" style="color:blue; font-weight: bolder;"></p>
+      <p style="margin-top: 10px; margin-bottom: 10px;">Previsões sub-sazonais do ECMWF EC46 com resolução de 36 km e 51 membros de conjunto.</p>
       <p style="margin-top: 10px; margin-bottom: 10px;">Os dados são sempre de Segunda a Domingo.</p>
       <p>A primeira linha conta de HOJE até o Domingo mais próximo.</p>
     </div>
