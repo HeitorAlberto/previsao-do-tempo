@@ -52,7 +52,7 @@
       18: { start: 18, end: 23 }
     };
 
-    const BACKUP_STORAGE_KEY = "ecmwf_location_backups_v2";
+    const BACKUP_STORAGE_KEY = "ecmwf_location_backups_v6";
     const TAB_PAYLOAD_PREFIX = "ecmwf_hourly_tab_";
     const diasSemana = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 
@@ -60,16 +60,43 @@
     let currentSlot = 0;
     let currentPayload = null;
 
+    function getZonedDateParts(timeZone) {
+      const now = new Date();
+      try {
+        const opts = {
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+          hour: "2-digit",
+          hour12: false
+        };
+        if (timeZone) opts.timeZone = timeZone;
+
+        const parts = new Intl.DateTimeFormat("en-CA", opts).formatToParts(now);
+        const map = {};
+        parts.forEach((p) => {
+          map[p.type] = p.value;
+        });
+        const hour = map.hour === "24" ? 0 : parseInt(map.hour, 10);
+
+        return {
+          dateStr: `${map.year}-${map.month}-${map.day}`,
+          hour
+        };
+      } catch (e) {
+        return {
+          dateStr: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`,
+          hour: now.getHours()
+        };
+      }
+    }
+
     function getLocalCurrentHour() {
-      return new Date().getHours();
+      return getZonedDateParts(currentPayload?.timezone).hour;
     }
 
     function getLocalTodayStr() {
-      const now = new Date();
-      const y = now.getFullYear();
-      const m = String(now.getMonth() + 1).padStart(2, "0");
-      const d = String(now.getDate()).padStart(2, "0");
-      return `${y}-${m}-${d}`;
+      return getZonedDateParts(currentPayload?.timezone).dateStr;
     }
 
     function getSlotForHour(hour) {
@@ -140,6 +167,11 @@
       const times = weatherData?.daily?.time;
       if (!Array.isArray(times)) return -1;
 
+      if (currentPayload?.dateStr) {
+        const byDateStr = times.indexOf(currentPayload.dateStr);
+        if (byDateStr !== -1) return byDateStr;
+      }
+
       // Extrai "DD/MM" de "(1) ter, 15/12" caso dayIndex não tenha vindo do index.html
       const match = String(currentPayload?.dateLabel || "").match(/(\d{2})\/(\d{2})/);
       if (match) {
@@ -151,6 +183,16 @@
       return -1;
     }
 
+    function isDisplayedDayToday() {
+      const todayStr = getLocalTodayStr();
+      if (currentPayload?.dateStr) {
+        return currentPayload.dateStr === todayStr;
+      }
+      // Fallback caso dateStr não esteja presente no payload antigo
+      const [, month, day] = todayStr.split("-");
+      return String(currentPayload?.dateLabel || "").includes(`${day}/${month}`);
+    }
+
     function buildDayPayloadFromBackup(weatherData, targetIndex) {
       const daily = weatherData?.daily;
       const hourly = weatherData?.hourly;
@@ -158,7 +200,8 @@
       if (targetIndex < 0 || targetIndex >= daily.time.length) return null;
 
       const dateStr = daily.time[targetIndex];
-      const todayStr = getLocalTodayStr();
+      const timezone = weatherData.timezone || currentPayload.timezone || null;
+      const todayStr = getZonedDateParts(timezone).dateStr;
 
       // Impede voltar para dias anteriores a hoje
       if (dateStr < todayStr) return null;
@@ -189,6 +232,8 @@
 
       return {
         dateLabel,
+        dateStr,
+        timezone,
         cityName: currentPayload.cityName,
         hoursList,
         lat: currentPayload.lat ?? null,
@@ -267,11 +312,12 @@
       tableEl.classList.remove("hidden");
 
       const localHour = getLocalCurrentHour();
+      const isToday = isDisplayedDayToday();
       let totalRain = 0;
 
       filtered.forEach((h) => {
         const hourNum = Number(h.hour);
-        const isCurrentHour = hourNum === localHour;
+        const isCurrentHour = isToday && hourNum === localHour;
         const precipVal = h.precip !== null && h.precip !== undefined && !Number.isNaN(Number(h.precip))
           ? Number(h.precip)
           : 0;

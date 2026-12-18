@@ -34,6 +34,27 @@
         <h2 id="cityNameDisplay">--</h2>
       </div>
 
+      <!-- Nova Tabela: Na sequência... (Hora atual + 5 horas = 6 linhas) -->
+      <div class="section-title-row">
+        <h3>Na sequência...</h3>
+        <span class="table-hint">Hora atual e próximas 5 horas</span>
+      </div>
+
+      <div class="table-card">
+        <table>
+          <thead>
+            <tr>
+              <th>Hora</th>
+              <th>Temperatura</th>
+              <th>Chuva (mm)</th>
+              <th>Nebulosidade</th>
+              <th>Rajadas de vento</th>
+            </tr>
+          </thead>
+          <tbody id="nextHoursTableBody"></tbody>
+        </table>
+      </div>
+
       <!-- Título separado da Tabela 1 (Previsão 15 dias) -->
       <div class="section-title-row">
         <h3>Previsão 15 dias</h3>
@@ -48,7 +69,7 @@
               <th>Dia</th>
               <th>Min</th>
               <th>Max</th>
-              <th>Chuva (mm/dia)</th>
+              <th>Chuva (mm)</th>
               <th>Nebulosidade</th>
               <th>Rajadas de vento</th>
             </tr>
@@ -69,7 +90,7 @@
           <thead>
             <tr>
               <th>Semanas</th>
-              <th>Chuva acumulada</th>
+              <th>Chuva (mm)</th>
               <th>Mínimas</th>
               <th>Máximas</th>
             </tr>
@@ -90,6 +111,7 @@
     const statusMsg = document.getElementById("statusMsg");
     const weatherContent = document.getElementById("weatherContent");
     const cityNameDisplay = document.getElementById("cityNameDisplay");
+    const nextHoursTableBody = document.getElementById("nextHoursTableBody");
     const weatherTableBody = document.getElementById("weatherTableBody");
     const longTermTableBody = document.getElementById("longTermTableBody");
     const acumulado45DiasEl = document.getElementById("acumulado-45-dias");
@@ -144,6 +166,8 @@
       const tabId = `${TAB_PAYLOAD_PREFIX}${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
       const payload = {
         dateLabel,
+        dateStr: meta.dateStr ?? null,
+        timezone: meta.timezone ?? null,
         cityName,
         hoursList,
         lat: meta.lat ?? null,
@@ -452,6 +476,115 @@
       return { text: `${low}° - ${high}°`, colorRef: high };
     }
 
+    // Obtém a chave da hora atual no fuso da cidade (formato "YYYY-MM-DDTHH:00")
+    function getCurrentIsoHourKey(timezone) {
+      try {
+        const parts = new Intl.DateTimeFormat("en-CA", {
+          timeZone: timezone || undefined,
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+          hour: "2-digit",
+          hour12: false
+        }).formatToParts(new Date());
+
+        const map = {};
+        parts.forEach((p) => {
+          map[p.type] = p.value;
+        });
+        const hour = map.hour === "24" ? "00" : map.hour;
+        return `${map.year}-${map.month}-${map.day}T${hour}:00`;
+      } catch (e) {
+        const now = new Date();
+        const y = now.getFullYear();
+        const m = String(now.getMonth() + 1).padStart(2, "0");
+        const d = String(now.getDate()).padStart(2, "0");
+        const h = String(now.getHours()).padStart(2, "0");
+        return `${y}-${m}-${d}T${h}:00`;
+      }
+    }
+
+    // --- RENDERIZAÇÃO DA TABELA "NA SEQUÊNCIA..." (HORA ATUAL + 5 HORAS = 6 LINHAS) ---
+    function renderNextHoursTable(data) {
+      nextHoursTableBody.innerHTML = "";
+      const hourly = data?.hourly;
+
+      if (!hourly || !Array.isArray(hourly.time) || hourly.time.length === 0) {
+        const tr = document.createElement("tr");
+        const td = document.createElement("td");
+        td.colSpan = 5;
+        td.textContent = "Dados horários indisponíveis.";
+        tr.appendChild(td);
+        nextHoursTableBody.appendChild(tr);
+        return;
+      }
+
+      const currentKey = getCurrentIsoHourKey(data.timezone);
+      let startIdx = hourly.time.indexOf(currentKey);
+      if (startIdx === -1) {
+        startIdx = hourly.time.findIndex((t) => t >= currentKey);
+      }
+      if (startIdx === -1) {
+        startIdx = 0;
+      }
+
+      const endIdx = Math.min(startIdx + 6, hourly.time.length); // Hora atual + 5 horas (6 linhas)
+
+      for (let i = startIdx; i < endIdx; i++) {
+        const isoTime = hourly.time[i];
+        const [, timePart] = isoTime.split("T");
+        const hourLabel = i === startIdx ? `${timePart.slice(0, 5)} (agora)` : timePart.slice(0, 5);
+
+        const tempVal = hourly.temperature_2m && hourly.temperature_2m[i] !== null
+          ? Math.round(hourly.temperature_2m[i])
+          : null;
+        const tempStr = tempVal !== null ? `${tempVal}°` : "--";
+
+        const rainVal = hourly.precipitation && hourly.precipitation[i] !== null
+          ? hourly.precipitation[i].toFixed(1)
+          : "0.0";
+
+        const cloudVal = hourly.cloud_cover && hourly.cloud_cover[i] !== null
+          ? Math.round(hourly.cloud_cover[i])
+          : 0;
+
+        const wCode = hourly.weather_code ? hourly.weather_code[i] : null;
+        const cloudInfo = getCloudInfo(cloudVal, isThunderstormCode(wCode));
+
+        const gustVal = hourly.wind_gusts_10m && hourly.wind_gusts_10m[i] !== null
+          ? `${Math.round(hourly.wind_gusts_10m[i])} km/h`
+          : "--";
+
+        const tr = document.createElement("tr");
+
+        const tdHour = document.createElement("td");
+        tdHour.textContent = hourLabel;
+
+        const tdTemp = document.createElement("td");
+        tdTemp.className = `temp-cell ${getTempClass(tempVal)}`;
+        tdTemp.textContent = tempStr;
+
+        const tdRain = document.createElement("td");
+        tdRain.className = "rain-val";
+        tdRain.textContent = rainVal;
+
+        const tdCloud = document.createElement("td");
+        tdCloud.className = cloudInfo.className;
+        tdCloud.textContent = cloudInfo.label;
+
+        const tdGust = document.createElement("td");
+        tdGust.textContent = gustVal;
+
+        tr.appendChild(tdHour);
+        tr.appendChild(tdTemp);
+        tr.appendChild(tdRain);
+        tr.appendChild(tdCloud);
+        tr.appendChild(tdGust);
+
+        nextHoursTableBody.appendChild(tr);
+      }
+    }
+
     // --- RENDERIZAÇÃO DA TABELA DE LONGO PRAZO (ATÉ 45 DIAS: 1ª LINHA ATÉ DOMINGO; DEMAIS SEG A DOM) ---
     function renderLongTermTable(seasonalData) {
       longTermTableBody.innerHTML = "";
@@ -643,6 +776,8 @@
       const daily = data.daily;
       const hourly = data.hourly;
 
+      renderNextHoursTable(data);
+
       const hourlyByDate = {};
       hourly.time.forEach((isoTime, idx) => {
         const [datePart, timePart] = isoTime.split("T");
@@ -696,6 +831,8 @@
         tr.title = "Clique para ver a previsão hora a hora";
         tr.addEventListener("click", () => {
           openHourlyInSameTab(diaData.text, displayName, dayHours, {
+            dateStr,
+            timezone: data.timezone || null,
             lat: resolvedLat,
             lon: resolvedLon,
             dayIndex: i
