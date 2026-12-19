@@ -19,7 +19,7 @@
 
 body {
   color: var(--text-main);
-  padding: 10px;
+  padding-top: 10px;
   line-height: 1.5;
 }
 
@@ -203,11 +203,25 @@ table {
   text-align: center;
 }
 
-th,
-td {
+th {
   padding: 11px 10px;
   border-bottom: 1px solid var(--border);
   white-space: nowrap;
+  vertical-align: middle;
+}
+
+td {
+  padding: 2px 10px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+#longTermTableBody td {
+  padding: 11px 10px;
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+  vertical-align: middle; 
 }
 
 th {
@@ -244,57 +258,52 @@ th:first-child {
   color: #0f172a;
 }
 
-/* Abaixo de 5°C: roxo/violeta claro */
 .temp-purple {
   background-color: #ede9fe;
   color: #4c1d95;
 }
 
-/* De 5°C a abaixo de 10°C: azul claro */
 .temp-blue {
   background-color: #dbeafe;
   color: #1e3a8a;
 }
 
-/* De 10°C a abaixo de 15°C: verde claro */
 .temp-green {
   background-color: #dcfce7;
   color: #14532d;
 }
 
-/* 15°C a 29°C: padrão neutro */
 .temp-neutral {
   background-color: transparent;
   color: #0f172a;
 }
 
-/* A partir de 30°C: escala de vermelho a cada 2°C até 40°C+ */
-.temp-red-1 { /* 30°C - 31°C */
+.temp-red-1 {
   background-color: #ffba9f;
   color: #000000;
 }
 
-.temp-red-2 { /* 32°C - 33°C */
+.temp-red-2 {
   background-color: #ff9e78;
   color: #000000;
 }
 
-.temp-red-3 { /* 34°C - 35°C */
+.temp-red-3 {
   background-color: #ff5656;
   color: #450a0a;
 }
 
-.temp-red-4 { /* 36°C - 37°C */
+.temp-red-4 {
   background-color: #ff4e4e;
   color: #ffffff;
 }
 
-.temp-red-5 { /* 38°C - 39°C */
+.temp-red-5 {
   background-color: #860c0c;
   color: #ffffff;
 }
 
-.temp-red-6 { /* 40°C ou mais */
+.temp-red-6 {
   background-color: #480000;
   color: #ffffff;
 }
@@ -314,7 +323,6 @@ body.hourly-page {
   padding: 0 16px 28px 16px;
 }
 
-/* Header preso no topo */
 .sticky-header {
   position: sticky;
   top: 0;
@@ -379,7 +387,6 @@ body.hourly-page {
   overflow: hidden;
 }
 
-/* Barra de botões de intervalos de 6h */
 .slot-bar {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -447,20 +454,26 @@ body.hourly-page {
 }
 
 /* ==========================================
-   COMPARTILHADOS (NEBULOSIDADE) & RESPONSIVO
+   COMPARTILHADOS (ÍCONES METEOBLUE) & RESPONSIVO
    ========================================== */
-.cloud-clear {
-  color: #000000;
+.weather-icon {
+  width: 50px;
+  height: 50px;
+  display: inline-block;
+  vertical-align: middle;
+  object-fit: contain;
 }
 
-.cloud-light {
-  color: #000000;
+footer {
+  justify-items: center;
+  padding: 40px;
+  background-color: #f2f2f2;
+  margin-top: 50px;
 }
 
-.cloud-medium,
-.cloud-dark {
-  background-color: #cbcbcb;
-  color: #000000;
+footer a {
+  text-decoration: none;
+  color: cornflowerblue;
 }
 
 @media (max-width: 520px) {
@@ -471,5 +484,10 @@ body.hourly-page {
 
   .hourly-table-wrap {
     padding: 14px;
+  }
+
+  .weather-icon {
+    width: 26px;
+    height: 26px;
   }
 }

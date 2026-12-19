@@ -43,9 +43,9 @@
           <thead>
             <tr>
               <th>Hora</th>
+              <th>Nebulosidade</th>
               <th>Temperatura</th>
               <th>Chuva (mm)</th>
-              <th>Nebulosidade</th>
               <th>Rajadas de vento</th>
             </tr>
           </thead>
@@ -63,10 +63,10 @@
           <thead>
             <tr>
               <th>Dia</th>
+              <th>Nebulosidade</th>
               <th>Min</th>
               <th>Max</th>
               <th>Chuva (mm)</th>
-              <th>Nebulosidade</th>
               <th>Rajadas de vento</th>
             </tr>
           </thead>
@@ -102,6 +102,10 @@
     </div>
   </div>
 
+  <footer>
+    <p>Icones criados e cedidos por <a href="https://content.meteoblue.com/en/research-education/specifications/standards/symbols-and-pictograms">Meteoblue</a>. Todos os direitos reservados.</p>
+  </footer>
+
   <script>
     const cityInput = document.getElementById("cityInput");
     const suggestionsBox = document.getElementById("suggestions");
@@ -127,15 +131,114 @@
     };
 
     let debounceTimer = null;
-
     const diasSemana = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 
-    // Códigos WMO de trovoada (95: Trovoada leve/moderada, 96/99: Trovoada com granizo)
     function isThunderstormCode(code) {
       return code === 95 || code === 96 || code === 99;
     }
 
-    // Limpa payloads antigos (mais de 24h)
+    function getZonedNowParts(timeZone) {
+      const now = new Date();
+      try {
+        const opts = {
+          year: "numeric",
+          month: "2-digit",
+          day: "2-digit",
+          hour: "2-digit",
+          minute: "2-digit",
+          hour12: false
+        };
+        if (timeZone) opts.timeZone = timeZone;
+
+        const parts = new Intl.DateTimeFormat("en-CA", opts).formatToParts(now);
+        const map = {};
+        parts.forEach((p) => {
+          map[p.type] = p.value;
+        });
+        const hour = map.hour === "24" ? 0 : parseInt(map.hour, 10);
+        const minute = parseInt(map.minute, 10);
+        return {
+          dateStr: `${map.year}-${map.month}-${map.day}`,
+          hour,
+          minute: Number.isNaN(minute) ? 0 : minute
+        };
+      } catch (e) {
+        return {
+          dateStr: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`,
+          hour: now.getHours(),
+          minute: now.getMinutes()
+        };
+      }
+    }
+
+    function parseIsoMinutes(isoStr) {
+      if (!isoStr || typeof isoStr !== "string" || !isoStr.includes("T")) return null;
+      const [, timePart] = isoStr.split("T");
+      const [h, m = 0] = timePart.split(":").map(Number);
+      return Number.isNaN(h) || Number.isNaN(m) ? null : h * 60 + m;
+    }
+
+    function isNightHour(hour, dateStr = null, sunTimes = null, timeZone = null) {
+      const h = Number(hour);
+      const daySun = dateStr && sunTimes ? sunTimes[dateStr] : null;
+      const sunriseMin = parseIsoMinutes(daySun?.sunrise);
+      const sunsetMin = parseIsoMinutes(daySun?.sunset);
+      if (sunriseMin !== null && sunsetMin !== null) {
+        const zonedNow = getZonedNowParts(timeZone);
+        const isSameLocalHour = dateStr === zonedNow.dateStr && h === zonedNow.hour;
+        const mins = isSameLocalHour ? (h * 60 + zonedNow.minute) : (h * 60);
+        return mins < sunriseMin || mins >= sunsetMin;
+      }
+      return h < 6 || h >= 18;
+    }
+
+    function buildSunTimesMap(daily) {
+      const map = {};
+      if (!daily?.time) return map;
+      daily.time.forEach((d, i) => {
+        map[d] = {
+          sunrise: daily.sunrise?.[i] ?? null,
+          sunset: daily.sunset?.[i] ?? null
+        };
+      });
+      return map;
+    }
+
+    function getCloudIconEl(percent, hasThunderstorm, isNight) {
+      const pct = Number(percent);
+      const period = isNight ? "night" : "day";
+
+      let code;
+      let label;
+
+      if (hasThunderstorm) {
+        code = "28";
+        label = isNight ? "Trovoadas (noite)" : "Trovoadas";
+      } else if (Number.isFinite(pct) && pct <= 5) {
+        code = "01";
+        label = isNight ? "Noite limpa" : "Céu limpo";
+      } else if (Number.isFinite(pct) && pct <= 25) {
+        code = "04";
+        label = "Poucas nuvens";
+      } else if (Number.isFinite(pct) && pct <= 45) {
+        code = "07";
+        label = "Nuvens esparsas";
+      } else if (Number.isFinite(pct) && pct <= 75) {
+        code = "19";
+        label = "Muitas nuvens";
+      } else {
+        code = "29";
+        label = isNight ? "Noite nublada" : "Nublado";
+      }
+
+      const img = document.createElement("img");
+      img.className = "weather-icon";
+      img.src = `icons/meteoblue/${code}_${period}.svg`;
+      img.alt = label;
+      img.title = label;
+      return img;
+    }
+
     function cleanupOldHourlyTabs() {
       const maxAgeMs = 24 * 60 * 60 * 1000;
       const now = Date.now();
@@ -157,7 +260,6 @@
       } catch (e) {}
     }
 
-    // --- ABRIR DADOS HORA A HORA NA MESMA ABA (hora-a-hora.html) ---
     function openHourlyInSameTab(dateLabel, cityName, hoursList, meta = {}) {
       cleanupOldHourlyTabs();
 
@@ -166,6 +268,7 @@
         dateLabel,
         dateStr: meta.dateStr ?? null,
         timezone: meta.timezone ?? null,
+        sunTimes: meta.sunTimes ?? null,
         cityName,
         hoursList,
         lat: meta.lat ?? null,
@@ -190,16 +293,11 @@
       }
       const raw = String(item?.displayName || "").trim();
       if (!raw) return "Local";
-      if (raw.includes(" - ")) {
-        return raw.split(" - ")[0].trim();
-      }
-      if (raw.includes(",")) {
-        return raw.split(",")[0].trim();
-      }
+      if (raw.includes(" - ")) return raw.split(" - ")[0].trim();
+      if (raw.includes(",")) return raw.split(",")[0].trim();
       return raw;
     }
 
-    // --- HISTÓRICO DAS ÚLTIMAS 5 BUSCAS SEM REPETIÇÃO ---
     function loadSearchHistory() {
       try {
         const raw = localStorage.getItem(HISTORY_STORAGE_KEY);
@@ -263,7 +361,6 @@
       });
     }
 
-    // --- SISTEMA DE BACKUP POR INTERVALO (0H, 6H, 12H E 18H) ---
     function loadAllBackups() {
       try {
         const raw = localStorage.getItem(BACKUP_STORAGE_KEY);
@@ -331,7 +428,6 @@
       saveAllBackups(backups);
     }
 
-    // Busca de sugestões na API de Geocoding da Open-Meteo
     cityInput.addEventListener("input", () => {
       clearTimeout(debounceTimer);
       const query = cityInput.value.trim();
@@ -397,7 +493,6 @@
       }
     }
 
-    // Média aparada sem extremos (remove menor e maior valor)
     function calcularMediaSemExtremos(valores) {
       const validos = valores.filter((v) => v !== null && v !== undefined && !isNaN(v));
       if (validos.length === 0) return 0;
@@ -410,19 +505,6 @@
       const semExtremos = ordenados.slice(1, -1);
       const soma = semExtremos.reduce((acc, val) => acc + val, 0);
       return soma / semExtremos.length;
-    }
-
-    function getCloudInfo(percent, hasThunderstorm = false) {
-      let result;
-      if (percent <= 15) result = { label: "Poucas nuvens", className: "cloud-clear" };
-      else if (percent <= 45) result = { label: "Nuvens esparsas", className: "cloud-light" };
-      else if (percent <= 75) result = { label: "Muitas nuvens", className: "cloud-medium" };
-      else result = { label: "Nublado", className: "cloud-dark" };
-
-      if (hasThunderstorm) {
-        result.label += " ⚡️";
-      }
-      return result;
     }
 
     function getTempClass(temp) {
@@ -468,42 +550,17 @@
       }
       const low = Math.min(...values);
       const high = Math.max(...values);
-      if (low === high) {
-        return { text: `${low}°`, colorRef: low };
-      }
+      if (low === high) return { text: `${low}°`, colorRef: low };
       return { text: `${low}° - ${high}°`, colorRef: high };
     }
 
-    // Obtém a chave da hora atual no fuso da cidade (formato "YYYY-MM-DDTHH:00")
     function getCurrentIsoHourKey(timezone) {
-      try {
-        const parts = new Intl.DateTimeFormat("en-CA", {
-          timeZone: timezone || undefined,
-          year: "numeric",
-          month: "2-digit",
-          day: "2-digit",
-          hour: "2-digit",
-          hour12: false
-        }).formatToParts(new Date());
-
-        const map = {};
-        parts.forEach((p) => {
-          map[p.type] = p.value;
-        });
-        const hour = map.hour === "24" ? "00" : map.hour;
-        return `${map.year}-${map.month}-${map.day}T${hour}:00`;
-      } catch (e) {
-        const now = new Date();
-        const y = now.getFullYear();
-        const m = String(now.getMonth() + 1).padStart(2, "0");
-        const d = String(now.getDate()).padStart(2, "0");
-        const h = String(now.getHours()).padStart(2, "0");
-        return `${y}-${m}-${d}T${h}:00`;
-      }
+      const zoned = getZonedNowParts(timezone);
+      const h = String(zoned.hour).padStart(2, "0");
+      return `${zoned.dateStr}T${h}:00`;
     }
 
-    // --- RENDERIZAÇÃO DA TABELA "NA SEQUÊNCIA..." (HORA ATUAL + 5 HORAS = 6 LINHAS) ---
-    function renderNextHoursTable(data) {
+    function renderNextHoursTable(data, sunTimes) {
       nextHoursTableBody.innerHTML = "";
       const hourly = data?.hourly;
 
@@ -519,18 +576,15 @@
 
       const currentKey = getCurrentIsoHourKey(data.timezone);
       let startIdx = hourly.time.indexOf(currentKey);
-      if (startIdx === -1) {
-        startIdx = hourly.time.findIndex((t) => t >= currentKey);
-      }
-      if (startIdx === -1) {
-        startIdx = 0;
-      }
+      if (startIdx === -1) startIdx = hourly.time.findIndex((t) => t >= currentKey);
+      if (startIdx === -1) startIdx = 0;
 
-      const endIdx = Math.min(startIdx + 6, hourly.time.length); // Hora atual + 5 horas (6 linhas)
+      const endIdx = Math.min(startIdx + 6, hourly.time.length);
 
       for (let i = startIdx; i < endIdx; i++) {
         const isoTime = hourly.time[i];
-        const [, timePart] = isoTime.split("T");
+        const [datePart, timePart] = isoTime.split("T");
+        const hourNum = parseInt(timePart.split(":")[0], 10);
         const hourLabel = i === startIdx ? `${timePart.slice(0, 5)} (agora)` : timePart.slice(0, 5);
 
         const tempVal = hourly.temperature_2m && hourly.temperature_2m[i] !== null
@@ -547,8 +601,6 @@
           : 0;
 
         const wCode = hourly.weather_code ? hourly.weather_code[i] : null;
-        const cloudInfo = getCloudInfo(cloudVal, isThunderstormCode(wCode));
-
         const gustVal = hourly.wind_gusts_10m && hourly.wind_gusts_10m[i] !== null
           ? `${Math.round(hourly.wind_gusts_10m[i])} km/h`
           : "--";
@@ -558,6 +610,15 @@
         const tdHour = document.createElement("td");
         tdHour.textContent = hourLabel;
 
+        const tdCloud = document.createElement("td");
+        tdCloud.appendChild(
+          getCloudIconEl(
+            cloudVal,
+            isThunderstormCode(wCode),
+            isNightHour(hourNum, datePart, sunTimes, data.timezone)
+          )
+        );
+
         const tdTemp = document.createElement("td");
         tdTemp.className = `temp-cell ${getTempClass(tempVal)}`;
         tdTemp.textContent = tempStr;
@@ -566,29 +627,22 @@
         tdRain.className = "rain-val";
         tdRain.textContent = rainVal;
 
-        const tdCloud = document.createElement("td");
-        tdCloud.className = cloudInfo.className;
-        tdCloud.textContent = cloudInfo.label;
-
         const tdGust = document.createElement("td");
         tdGust.textContent = gustVal;
 
         tr.appendChild(tdHour);
+        tr.appendChild(tdCloud);
         tr.appendChild(tdTemp);
         tr.appendChild(tdRain);
-        tr.appendChild(tdCloud);
         tr.appendChild(tdGust);
 
         nextHoursTableBody.appendChild(tr);
       }
     }
 
-    // --- RENDERIZAÇÃO DA TABELA DE LONGO PRAZO (ATÉ 45 DIAS: 1ª LINHA ATÉ DOMINGO; DEMAIS SEG A DOM) ---
     function renderLongTermTable(seasonalData) {
       longTermTableBody.innerHTML = "";
-      if (acumulado45DiasEl) {
-        acumulado45DiasEl.textContent = "";
-      }
+      if (acumulado45DiasEl) acumulado45DiasEl.textContent = "";
 
       const daily = seasonalData?.daily;
       if (!daily || !Array.isArray(daily.time) || daily.time.length === 0) {
@@ -598,9 +652,7 @@
         td.textContent = "Dados de longo prazo indisponíveis no momento.";
         tr.appendChild(td);
         longTermTableBody.appendChild(tr);
-        if (acumulado45DiasEl) {
-          acumulado45DiasEl.textContent = "Acumulado em 45 dias: --";
-        }
+        if (acumulado45DiasEl) acumulado45DiasEl.textContent = "Acumulado em 45 dias: --";
         return;
       }
 
@@ -677,7 +729,6 @@
         return tr;
       }
 
-      // 1. Primeira linha: de hoje (índice 0) até o domingo mais próximo (getDay() === 0)
       let firstSundayIdx = -1;
       for (let i = 0; i < times.length; i++) {
         const [ano, mes, dia] = times[i].split("-").map(Number);
@@ -692,11 +743,8 @@
 
       const firstPeriodLabel = `até ${formatarDiaMes(times[firstSundayIdx])}`;
       const firstRow = buildWeekRow(firstPeriodLabel, 0, firstSundayIdx);
-      if (firstRow) {
-        longTermTableBody.appendChild(firstRow);
-      }
+      if (firstRow) longTermTableBody.appendChild(firstRow);
 
-      // 2. Semanas seguintes: sempre de segunda a domingo (blocos de 7 dias) até 45 dias
       const nextMondayIdx = firstSundayIdx + 1;
       for (let i = nextMondayIdx; i + 6 < times.length; i += 7) {
         const weekStart = times[i];
@@ -713,7 +761,7 @@
       addToSearchHistory(lat, lon, displayName, label);
 
       const cached = getValidBackup(lat, lon);
-      if (cached && cached.seasonalData) {
+      if (cached && cached.seasonalData && cached.data?.daily?.sunrise) {
         renderTable(cached.data, cached.seasonalData, displayName, { lat, lon });
         return;
       }
@@ -727,7 +775,7 @@
           latitude: lat,
           longitude: lon,
           models: "ecmwf_ifs",
-          daily: "temperature_2m_max,temperature_2m_min,precipitation_sum,wind_gusts_10m_max,weather_code",
+          daily: "temperature_2m_max,temperature_2m_min,precipitation_sum,wind_gusts_10m_max,weather_code,sunrise,sunset",
           hourly: "temperature_2m,precipitation,cloud_cover,wind_gusts_10m,weather_code",
           timezone: "auto",
           forecast_days: 15
@@ -756,7 +804,6 @@
         const seasonalData = seasonalRes && seasonalRes.ok ? await seasonalRes.json() : null;
 
         saveLocationBackup(lat, lon, displayName, data, seasonalData);
-
         renderTable(data, seasonalData, displayName, { lat, lon });
       } catch (error) {
         console.error(error);
@@ -773,17 +820,16 @@
     function renderTable(data, seasonalData, displayName, coords = {}) {
       const daily = data.daily;
       const hourly = data.hourly;
+      const sunTimes = buildSunTimesMap(daily);
 
-      renderNextHoursTable(data);
+      renderNextHoursTable(data, sunTimes);
 
       const hourlyByDate = {};
       hourly.time.forEach((isoTime, idx) => {
         const [datePart, timePart] = isoTime.split("T");
         const hour = parseInt(timePart.split(":")[0], 10);
 
-        if (!hourlyByDate[datePart]) {
-          hourlyByDate[datePart] = [];
-        }
+        if (!hourlyByDate[datePart]) hourlyByDate[datePart] = [];
 
         const wCode = hourly.weather_code ? hourly.weather_code[idx] : null;
         hourlyByDate[datePart].push({
@@ -817,12 +863,9 @@
           .map((item) => item.cloud);
 
         const avgCloud = Math.round(calcularMediaSemExtremos(dayClouds6to18));
-
         const dailyCode = daily.weather_code ? daily.weather_code[i] : null;
         const hasThunderstorm =
           isThunderstormCode(dailyCode) || dayHours.some((item) => item.hasThunderstorm);
-
-        const cloudInfo = getCloudInfo(avgCloud, hasThunderstorm);
         const maxGust = daily.wind_gusts_10m_max[i] !== null ? `${Math.round(daily.wind_gusts_10m_max[i])} km/h` : "--";
 
         const tr = document.createElement("tr");
@@ -831,6 +874,7 @@
           openHourlyInSameTab(diaData.text, displayName, dayHours, {
             dateStr,
             timezone: data.timezone || null,
+            sunTimes,
             lat: resolvedLat,
             lon: resolvedLon,
             dayIndex: i
@@ -839,9 +883,10 @@
 
         const tdDate = document.createElement("td");
         tdDate.textContent = diaData.text;
-        if (diaData.isWeekend) {
-          tdDate.classList.add("weekend-label");
-        }
+        if (diaData.isWeekend) tdDate.classList.add("weekend-label");
+
+        const tdCloud = document.createElement("td");
+        tdCloud.appendChild(getCloudIconEl(avgCloud, hasThunderstorm, false));
 
         const tdMin = document.createElement("td");
         tdMin.className = `temp-cell ${getTempClass(tMinNum)}`;
@@ -855,18 +900,14 @@
         tdRain.className = "rain-val";
         tdRain.textContent = chuva;
 
-        const tdCloud = document.createElement("td");
-        tdCloud.className = cloudInfo.className;
-        tdCloud.textContent = cloudInfo.label;
-
         const tdGust = document.createElement("td");
         tdGust.innerHTML = `${maxGust}`;
 
         tr.appendChild(tdDate);
+        tr.appendChild(tdCloud);
         tr.appendChild(tdMin);
         tr.appendChild(tdMax);
         tr.appendChild(tdRain);
-        tr.appendChild(tdCloud);
         tr.appendChild(tdGust);
 
         weatherTableBody.appendChild(tr);

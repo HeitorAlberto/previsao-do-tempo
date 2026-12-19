@@ -42,6 +42,10 @@
       <p id="emptyMsg" class="empty-msg hidden"></p>
     </div>
   </main>
+  
+  <footer>
+    <p>Icones criados e cedidos por <a href="https://content.meteoblue.com/en/research-education/specifications/standards/symbols-and-pictograms">Meteoblue</a>. Todos os direitos reservados.</p>
+  </footer>
 
   <script>
     const SLOTS_ORDER = [0, 6, 12, 18];
@@ -68,6 +72,7 @@
           month: "2-digit",
           day: "2-digit",
           hour: "2-digit",
+          minute: "2-digit",
           hour12: false
         };
         if (timeZone) opts.timeZone = timeZone;
@@ -78,15 +83,18 @@
           map[p.type] = p.value;
         });
         const hour = map.hour === "24" ? 0 : parseInt(map.hour, 10);
+        const minute = parseInt(map.minute, 10);
 
         return {
           dateStr: `${map.year}-${map.month}-${map.day}`,
-          hour
+          hour,
+          minute: Number.isNaN(minute) ? 0 : minute
         };
       } catch (e) {
         return {
           dateStr: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`,
-          hour: now.getHours()
+          hour: now.getHours(),
+          minute: now.getMinutes()
         };
       }
     }
@@ -110,18 +118,74 @@
       return code === 95 || code === 96 || code === 99;
     }
 
-    function getCloudInfo(percent, hasThunderstorm = false) {
-      let result;
-      if (percent <= 15) result = { label: "Poucas nuvens", className: "cloud-clear" };
-      else if (percent <= 45) result = { label: "Nuvens esparsas", className: "cloud-light" };
-      else if (percent <= 75) result = { label: "Muitas nuvens", className: "cloud-medium" };
-      else result = { label: "Nublado", className: "cloud-dark" };
+    function parseIsoMinutes(isoStr) {
+      if (!isoStr || !isoStr.includes("T")) return null;
+      const [, timePart] = isoStr.split("T");
+      const [h, m = 0] = timePart.split(":").map(Number);
+      return Number.isNaN(h) || Number.isNaN(m) ? null : h * 60 + m;
+    }
+
+    function isNightHour(hour, dateStr = null, sunTimes = null, timeZone = null) {
+      const h = Number(hour);
+      const daySun = dateStr && sunTimes ? sunTimes[dateStr] : null;
+      const sunriseMin = parseIsoMinutes(daySun?.sunrise);
+      const sunsetMin = parseIsoMinutes(daySun?.sunset);
+      if (sunriseMin !== null && sunsetMin !== null) {
+        const zonedNow = getZonedDateParts(timeZone);
+        const isSameLocalHour = dateStr === zonedNow.dateStr && h === zonedNow.hour;
+        const mins = isSameLocalHour ? (h * 60 + zonedNow.minute) : (h * 60);
+        return mins < sunriseMin || mins >= sunsetMin;
+      }
+      return h < 6 || h >= 18;
+    }
+
+    function buildSunTimesMap(daily) {
+      const map = {};
+      if (!daily?.time) return map;
+      daily.time.forEach((d, i) => {
+        map[d] = {
+          sunrise: daily.sunrise?.[i] ?? null,
+          sunset: daily.sunset?.[i] ?? null
+        };
+      });
+      return map;
+    }
+
+    function getCloudIconEl(percent, hasThunderstorm, isNight) {
+      const pct = Number(percent);
+      const period = isNight ? "night" : "day";
+
+      let code;
+      let label;
 
       if (hasThunderstorm) {
-        result.label += " ⚡️";
+        code = "28";
+        label = isNight ? "Trovoadas (noite)" : "Trovoadas";
+      } else if (Number.isFinite(pct) && pct <= 5) {
+        code = "01";
+        label = isNight ? "Noite limpa" : "Céu limpo";
+      } else if (Number.isFinite(pct) && pct <= 25) {
+        code = "04";
+        label = "Poucas nuvens";
+      } else if (Number.isFinite(pct) && pct <= 45) {
+        code = "07";
+        label = "Nuvens esparsas";
+      } else if (Number.isFinite(pct) && pct <= 75) {
+        code = "19";
+        label = "Muitas nuvens";
+      } else {
+        code = "29";
+        label = isNight ? "Noite nublada" : "Nublado";
       }
-      return result;
+
+      const img = document.createElement("img");
+      img.className = "weather-icon";
+      img.src = `icons/meteoblue/${code}_${period}.svg`;
+      img.alt = label;
+      img.title = label;
+      return img;
     }
+
 
     function formatarData(dateStr, dayOrder) {
       const [ano, mes, dia] = dateStr.split("-").map(Number);
@@ -148,7 +212,6 @@
           if (byCoords && byCoords.data) return byCoords.data;
         }
 
-        // Fallback por nome da cidade (resolve arredondamento 0.25° da grade ECMWF)
         for (const key of Object.keys(backups)) {
           const entry = backups[key];
           if (entry && entry.displayName === currentPayload.cityName && entry.data) {
@@ -160,35 +223,25 @@
     }
 
     function resolveCurrentDayIndex(weatherData) {
-      if (typeof currentPayload?.dayIndex === "number") {
-        return currentPayload.dayIndex;
-      }
-
+      if (typeof currentPayload?.dayIndex === "number") return currentPayload.dayIndex;
       const times = weatherData?.daily?.time;
       if (!Array.isArray(times)) return -1;
-
       if (currentPayload?.dateStr) {
         const byDateStr = times.indexOf(currentPayload.dateStr);
         if (byDateStr !== -1) return byDateStr;
       }
-
-      // Extrai "DD/MM" de "(1) ter, 15/12" caso dayIndex não tenha vindo do index.html
       const match = String(currentPayload?.dateLabel || "").match(/(\d{2})\/(\d{2})/);
       if (match) {
-        const ddMm = `${match[2]}-${match[1]}`; // MM-DD
+        const ddMm = `${match[2]}-${match[1]}`;
         const found = times.findIndex((d) => d.endsWith(ddMm));
         if (found !== -1) return found;
       }
-
       return -1;
     }
 
     function isDisplayedDayToday() {
       const todayStr = getLocalTodayStr();
-      if (currentPayload?.dateStr) {
-        return currentPayload.dateStr === todayStr;
-      }
-      // Fallback caso dateStr não esteja presente no payload antigo
+      if (currentPayload?.dateStr) return currentPayload.dateStr === todayStr;
       const [, month, day] = todayStr.split("-");
       return String(currentPayload?.dateLabel || "").includes(`${day}/${month}`);
     }
@@ -202,14 +255,12 @@
       const dateStr = daily.time[targetIndex];
       const timezone = weatherData.timezone || currentPayload.timezone || null;
       const todayStr = getZonedDateParts(timezone).dateStr;
-
-      // Impede voltar para dias anteriores a hoje
       if (dateStr < todayStr) return null;
 
-      // Calcula a ordem exibida a partir de hoje
       const firstValidIndex = daily.time.findIndex((d) => d >= todayStr);
       const dayOrder = firstValidIndex !== -1 ? targetIndex - firstValidIndex + 1 : targetIndex + 1;
       const dateLabel = formatarData(dateStr, dayOrder);
+      const sunTimes = buildSunTimesMap(daily);
 
       const hoursList = [];
       hourly.time.forEach((isoTime, idx) => {
@@ -234,6 +285,7 @@
         dateLabel,
         dateStr,
         timezone,
+        sunTimes,
         cityName: currentPayload.cityName,
         hoursList,
         lat: currentPayload.lat ?? null,
@@ -246,12 +298,9 @@
     function navigateToAdjacentDay(dayOffset, targetSlot) {
       const weatherData = getBackupForCurrentLocation();
       if (!weatherData) return;
-
       const currentIdx = resolveCurrentDayIndex(weatherData);
       if (currentIdx === -1) return;
-
-      const targetIndex = currentIdx + dayOffset;
-      const nextPayload = buildDayPayloadFromBackup(weatherData, targetIndex);
+      const nextPayload = buildDayPayloadFromBackup(weatherData, currentIdx + dayOffset);
       if (!nextPayload) return;
 
       const newTabId = `${TAB_PAYLOAD_PREFIX}${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
@@ -324,23 +373,25 @@
         totalRain += precipVal;
 
         const tr = document.createElement("tr");
-        if (isCurrentHour) {
-          tr.classList.add("current-hour-row");
-        }
+        if (isCurrentHour) tr.classList.add("current-hour-row");
 
         const timeStr = `${String(hourNum).padStart(2, "0")}:00`;
         const tempStr = h.temp !== null && h.temp !== undefined ? `${Math.round(h.temp)}°` : "--";
         const rainStr = `${precipVal.toFixed(1)}`;
         const gustStr = h.gusts !== null && h.gusts !== undefined ? `${Math.round(h.gusts)} km/h` : "--";
         const hasThunder = h.hasThunderstorm ?? isThunderstormCode(h.weatherCode);
-        const cloudInfo = getCloudInfo(h.cloud ?? 0, hasThunder);
 
         const tdHour = document.createElement("td");
         tdHour.textContent = timeStr;
 
         const tdCloud = document.createElement("td");
-        tdCloud.className = cloudInfo.className;
-        tdCloud.textContent = cloudInfo.label;
+        tdCloud.appendChild(
+          getCloudIconEl(
+            h.cloud ?? 0,
+            hasThunder,
+            isNightHour(hourNum, currentPayload?.dateStr, currentPayload?.sunTimes, currentPayload?.timezone)
+          )
+        );
 
         const tdTemp = document.createElement("td");
         tdTemp.textContent = tempStr;
@@ -367,23 +418,15 @@
 
     function stepSlot(direction) {
       if (!currentHoursList || currentHoursList.length === 0) return;
-
       const currentIndex = SLOTS_ORDER.indexOf(currentSlot);
       if (currentIndex === -1) return;
-
       const nextIndex = currentIndex + direction;
 
       if (nextIndex >= 0 && nextIndex < SLOTS_ORDER.length) {
         renderHoursForSlot(SLOTS_ORDER[nextIndex]);
-        return;
-      }
-
-      if (nextIndex >= SLOTS_ORDER.length) {
+      } else if (nextIndex >= SLOTS_ORDER.length) {
         navigateToAdjacentDay(1, 0);
-        return;
-      }
-
-      if (nextIndex < 0) {
+      } else {
         navigateToAdjacentDay(-1, 18);
       }
     }
@@ -392,7 +435,6 @@
       document.addEventListener("keydown", (e) => {
         if (e.ctrlKey || e.altKey || e.metaKey) return;
         if (["INPUT", "TEXTAREA", "SELECT"].includes(e.target.tagName)) return;
-
         if (e.key === "ArrowRight") {
           e.preventDefault();
           stepSlot(1);
@@ -407,8 +449,7 @@
       const buttons = document.querySelectorAll("#slotBar .slot-btn");
       buttons.forEach((btn) => {
         btn.addEventListener("click", () => {
-          const slot = Number(btn.dataset.slot);
-          renderHoursForSlot(slot);
+          renderHoursForSlot(Number(btn.dataset.slot));
         });
       });
     }
@@ -459,7 +500,6 @@
       }
 
       currentHoursList = payload.hoursList;
-
       const parsedSlot = slotParam !== null ? Number(slotParam) : NaN;
       currentSlot = SLOTS_ORDER.includes(parsedSlot)
         ? parsedSlot
