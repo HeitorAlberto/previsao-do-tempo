@@ -243,60 +243,20 @@ th:first-child {
   color: #e3b500;
 }
 
-/* Colunas Min e Max e faixas de cor por temperatura */
-.temp-cell {
-  color: #0f172a;
+.cloud-bg-light-blue {
+    background-color: #8cc7ff;
+}
+.cloud-bg-light-gray {
+  background-color: #b0b2b8;
+}
+.cloud-bg-dark-gray {
+  background-color: #4b5563;
+}
+.cloud-bg-dark-gray .weather-icon {
+  filter: brightness(1.15);
 }
 
-.temp-purple {
-  background-color: #ede9fe;
-  color: #4c1d95;
-}
 
-.temp-blue {
-  background-color: #dbeafe;
-  color: #1e3a8a;
-}
-
-.temp-green {
-  background-color: #dcfce7;
-  color: #14532d;
-}
-
-.temp-neutral {
-  background-color: transparent;
-  color: #0f172a;
-}
-
-.temp-red-1 {
-  background-color: #ffba9f;
-  color: #000000;
-}
-
-.temp-red-2 {
-  background-color: #ff9e78;
-  color: #000000;
-}
-
-.temp-red-3 {
-  background-color: #ff5656;
-  color: #450a0a;
-}
-
-.temp-red-4 {
-  background-color: #ff4e4e;
-  color: #ffffff;
-}
-
-.temp-red-5 {
-  background-color: #860c0c;
-  color: #ffffff;
-}
-
-.temp-red-6 {
-  background-color: #480000;
-  color: #ffffff;
-}
 
 .rain-val {
   color: #1d4ed8;
@@ -335,7 +295,7 @@ body.hourly-page {
   flex-wrap: wrap;
 }
 
-.sticky-header h1 {
+.sticky-header h3 {
   color: var(--primary);
 }
 

@@ -10,7 +10,7 @@
   <header class="sticky-header">
     <div class="sticky-header-inner">
       <div style="text-align: left;">
-        <h1 id="pageTitle">Previsão Hora a Hora</h1>
+        <h3 id="pageTitle">Previsão Hora a Hora</h3>
         <p id="pageSubtitle">Carregando dados...</p>
       </div>
       <a href="index.html" class="back-btn">&larr; Voltar</a>
@@ -47,7 +47,8 @@
     <p>Icones criados e cedidos por <a href="https://content.meteoblue.com/en/research-education/specifications/standards/symbols-and-pictograms">Meteoblue</a>. Todos os direitos reservados.</p>
   </footer>
 
-  <script>
+
+<script>
     const SLOTS_ORDER = [0, 6, 12, 18];
     const SLOT_RANGES = {
       0: { start: 0, end: 5 },
@@ -119,7 +120,7 @@
     }
 
     function parseIsoMinutes(isoStr) {
-      if (!isoStr || !isoStr.includes("T")) return null;
+      if (!isoStr || typeof isoStr !== "string" || !isoStr.includes("T")) return null;
       const [, timePart] = isoStr.split("T");
       const [h, m = 0] = timePart.split(":").map(Number);
       return Number.isNaN(h) || Number.isNaN(m) ? null : h * 60 + m;
@@ -151,6 +152,17 @@
       return map;
     }
 
+    function getCloudBgClass(percent, hasThunderstorm) {
+      const pct = Number(percent);
+      if (hasThunderstorm || (Number.isFinite(pct) && pct > 45)) {
+        return "cloud-bg-dark-gray";
+      }
+      if (Number.isFinite(pct) && pct > 25) {
+        return "cloud-bg-light-gray";
+      }
+      return "cloud-bg-light-blue";
+    }
+
     function getCloudIconEl(percent, hasThunderstorm, isNight) {
       const pct = Number(percent);
       const period = isNight ? "night" : "day";
@@ -174,7 +186,7 @@
         code = "19";
         label = "Muitas nuvens";
       } else {
-        code = "29";
+        code = "22";
         label = isNight ? "Noite nublada" : "Nublado";
       }
 
@@ -385,6 +397,7 @@
         tdHour.textContent = timeStr;
 
         const tdCloud = document.createElement("td");
+        tdCloud.className = getCloudBgClass(h.cloud ?? 0, hasThunder);
         tdCloud.appendChild(
           getCloudIconEl(
             h.cloud ?? 0,
@@ -510,5 +523,6 @@
 
     window.addEventListener("DOMContentLoaded", renderHourlyPage);
   </script>
+
 </body>
 </html>

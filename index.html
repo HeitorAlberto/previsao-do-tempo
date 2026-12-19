@@ -107,7 +107,9 @@
     <p>Icones criados e cedidos por <a href="https://content.meteoblue.com/en/research-education/specifications/standards/symbols-and-pictograms">Meteoblue</a>. Todos os direitos reservados.</p>
   </footer>
 
-  <script>
+  
+
+<script>
     const cityInput = document.getElementById("cityInput");
     const suggestionsBox = document.getElementById("suggestions");
     const historyBar = document.getElementById("historyBar");
@@ -205,6 +207,17 @@
       return map;
     }
 
+    function getCloudBgClass(percent, hasThunderstorm) {
+      const pct = Number(percent);
+      if (hasThunderstorm || (Number.isFinite(pct) && pct > 45)) {
+        return "cloud-bg-dark-gray";
+      }
+      if (Number.isFinite(pct) && pct > 25) {
+        return "cloud-bg-light-gray";
+      }
+      return "cloud-bg-light-blue";
+    }
+
     function getCloudIconEl(percent, hasThunderstorm, isNight) {
       const pct = Number(percent);
       const period = isNight ? "night" : "day";
@@ -228,7 +241,7 @@
         code = "19";
         label = "Muitas nuvens";
       } else {
-        code = "29";
+        code = "22";
         label = isNight ? "Noite nublada" : "Nublado";
       }
 
@@ -508,25 +521,6 @@
       return soma / semExtremos.length;
     }
 
-    function getTempClass(temp) {
-      if (temp === null || temp === undefined || Number.isNaN(Number(temp))) {
-        return "temp-neutral";
-      }
-      const t = Math.round(Number(temp));
-
-      if (t < 5) return "temp-purple";
-      if (t < 10) return "temp-blue";
-      if (t < 15) return "temp-green";
-      if (t < 30) return "temp-neutral";
-
-      if (t >= 40) return "temp-red-6";
-      if (t >= 38) return "temp-red-5";
-      if (t >= 36) return "temp-red-4";
-      if (t >= 34) return "temp-red-3";
-      if (t >= 32) return "temp-red-2";
-      return "temp-red-1";
-    }
-
     function formatarData(dateStr, dayOrder) {
       const [ano, mes, dia] = dateStr.split("-").map(Number);
       const dateObj = new Date(ano, mes - 1, dia);
@@ -547,12 +541,12 @@
 
     function formatTempRange(values) {
       if (!Array.isArray(values) || values.length === 0) {
-        return { text: "--", colorRef: null };
+        return "--";
       }
       const low = Math.min(...values);
       const high = Math.max(...values);
-      if (low === high) return { text: `${low}°`, colorRef: low };
-      return { text: `${low}° - ${high}°`, colorRef: high };
+      if (low === high) return `${low}°`;
+      return `${low}° - ${high}°`;
     }
 
     function getCurrentIsoHourKey(timezone) {
@@ -611,17 +605,19 @@
         const tdHour = document.createElement("td");
         tdHour.textContent = hourLabel;
 
+        const hasThunder = isThunderstormCode(wCode);
         const tdCloud = document.createElement("td");
+        tdCloud.className = getCloudBgClass(cloudVal, hasThunder);
         tdCloud.appendChild(
           getCloudIconEl(
             cloudVal,
-            isThunderstormCode(wCode),
+            hasThunder,
             isNightHour(hourNum, datePart, sunTimes, data.timezone)
           )
         );
 
         const tdTemp = document.createElement("td");
-        tdTemp.className = `temp-cell ${getTempClass(tempVal)}`;
+        tdTemp.className = "temp-cell";
         tdTemp.textContent = tempStr;
 
         const tdRain = document.createElement("td");
@@ -702,8 +698,8 @@
           .filter((val) => val !== null && val !== undefined && !Number.isNaN(Number(val)))
           .map((val) => Math.round(Number(val)));
 
-        const minRange = formatTempRange(validMins);
-        const maxRange = formatTempRange(validMaxs);
+        const minText = formatTempRange(validMins);
+        const maxText = formatTempRange(validMaxs);
 
         const tr = document.createElement("tr");
 
@@ -715,12 +711,12 @@
         tdRain.textContent = `${rainSum.toFixed(1)}`;
 
         const tdMin = document.createElement("td");
-        tdMin.className = `temp-cell ${getTempClass(minRange.colorRef)}`;
-        tdMin.textContent = minRange.text;
+        tdMin.className = "temp-cell";
+        tdMin.textContent = minText;
 
         const tdMax = document.createElement("td");
-        tdMax.className = `temp-cell ${getTempClass(maxRange.colorRef)}`;
-        tdMax.textContent = maxRange.text;
+        tdMax.className = "temp-cell";
+        tdMax.textContent = maxText;
 
         tr.appendChild(tdPeriod);
         tr.appendChild(tdRain);
@@ -887,14 +883,15 @@
         if (diaData.isWeekend) tdDate.classList.add("weekend-label");
 
         const tdCloud = document.createElement("td");
+        tdCloud.className = getCloudBgClass(avgCloud, hasThunderstorm);
         tdCloud.appendChild(getCloudIconEl(avgCloud, hasThunderstorm, false));
 
         const tdMin = document.createElement("td");
-        tdMin.className = `temp-cell ${getTempClass(tMinNum)}`;
+        tdMin.className = "temp-cell";
         tdMin.textContent = minStr;
 
         const tdMax = document.createElement("td");
-        tdMax.className = `temp-cell ${getTempClass(tMaxNum)}`;
+        tdMax.className = "temp-cell";
         tdMax.textContent = maxStr;
 
         const tdRain = document.createElement("td");
@@ -944,5 +941,6 @@
       }
     });
   </script>
+
 </body>
 </html>
