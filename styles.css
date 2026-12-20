@@ -244,13 +244,13 @@ th:first-child {
 }
 
 .cloud-bg-light-blue {
-    background-color: #8cc7ff;
+    background-color: #8cdcff;
 }
 .cloud-bg-light-gray {
-  background-color: #b0b2b8;
+  background-color: #8cdcff;
 }
 .cloud-bg-dark-gray {
-  background-color: #4b5563;
+  background-color: #5f5f5f;
 }
 .cloud-bg-dark-gray .weather-icon {
   filter: brightness(1.15);
@@ -403,8 +403,7 @@ body.hourly-page {
    COMPARTILHADOS (ÍCONES METEOBLUE) & RESPONSIVO
    ========================================== */
 .weather-icon {
-  width: 60px;
-  height: 60px;
+  height: 40px;
   display: inline-block;
   object-fit: contain;
 }
