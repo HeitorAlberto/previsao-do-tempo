@@ -152,7 +152,9 @@ function createForecastCard({
   rainMm = "0.0 mm",
   gustText = "-- km/h",
   clickableTitle = "",
-  onClick = null
+  onClick = null,
+  showIcon = true,
+  showGust = true
 }) {
   const card = document.createElement("div");
   card.className = "forecast-card";
@@ -176,9 +178,12 @@ function createForecastCard({
   const leftGroup = document.createElement("div");
   leftGroup.className = "forecast-card__left";
 
-  const iconWrap = document.createElement("div");
-  iconWrap.className = `forecast-card__icon-wrap ${getCloudBgClass(cloudPercent, hasThunderstorm)}`;
-  iconWrap.appendChild(getCloudIconEl(cloudPercent, hasThunderstorm, isNight));
+  if (showIcon) {
+    const iconWrap = document.createElement("div");
+    iconWrap.className = `forecast-card__icon-wrap ${getCloudBgClass(cloudPercent, hasThunderstorm)}`;
+    iconWrap.appendChild(getCloudIconEl(cloudPercent, hasThunderstorm, isNight));
+    leftGroup.appendChild(iconWrap);
+  }
 
   const tempsWrap = document.createElement("div");
   tempsWrap.className = "forecast-card__temps";
@@ -195,7 +200,6 @@ function createForecastCard({
     tempsWrap.appendChild(minEl);
   }
 
-  leftGroup.appendChild(iconWrap);
   leftGroup.appendChild(tempsWrap);
 
   const rainEl = document.createElement("div");
@@ -205,13 +209,15 @@ function createForecastCard({
   body.appendChild(leftGroup);
   body.appendChild(rainEl);
 
-  const footer = document.createElement("div");
-  footer.className = "forecast-card__footer";
-  footer.textContent = `Rajadas de vento: ${gustText}`;
-
   card.appendChild(header);
   card.appendChild(body);
-  card.appendChild(footer);
+
+  if (showGust) {
+    const footer = document.createElement("div");
+    footer.className = "forecast-card__footer";
+    footer.textContent = `Rajadas de vento: ${gustText}`;
+    card.appendChild(footer);
+  }
 
   return card;
 }
@@ -649,7 +655,8 @@ function renderLongTermCards(seasonalData) {
       maxTemp: maxRange,
       minTemp: minRange,
       rainMm: `${rainSum.toFixed(1)} mm`,
-      gustText: "-- km/h"
+      showIcon: false,
+      showGust: false
     });
   }
 
