@@ -361,7 +361,7 @@ input[type="text"]:focus {
 }
 
 .forecast-card__rain {
-  font-size: .9rem;
+  font-size: 16px;
   font-weight: 700;
   color: var(--rain);
   white-space: nowrap;
