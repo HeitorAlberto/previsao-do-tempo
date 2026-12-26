@@ -544,27 +544,6 @@ body.hourly-page {
   padding: 30px 16px;
 }
 
-/* FOOTER */
-
-footer {
-  text-align: center;
-  padding: 38px 16px 12px;
-  color: #718096;
-  font-size: .82rem;
-}
-
-footer a {
-  color: #93c5fd;
-  text-decoration: none;
-  text-underline-offset: 3px;
-  transition: color .2s ease;
-}
-
-footer a:hover {
-  color: #bfdbfe;
-  text-decoration: underline;
-}
-
 /* SCROLLBAR */
 
 ::-webkit-scrollbar {
