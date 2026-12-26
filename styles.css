@@ -427,9 +427,6 @@ body.hourly-page {
 }
 
 .sticky-header {
-  position: sticky;
-  top: 0;
-  z-index: 50;
   background: rgba(9, 14, 24, .88);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);

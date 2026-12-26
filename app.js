@@ -14,6 +14,7 @@ const HISTORY_STORAGE_KEY = "ecmwf_search_history_v1";
 const TAB_PAYLOAD_PREFIX = "ecmwf_hourly_tab_";
 const VALIDITY_HOURS = [0, 6, 12, 18];
 const LONG_TERM_MAX_DAYS = 45;
+const WEATHER_ICON_BASE_PATH = "icons";
 
 const DEFAULT_LOCATION = {
   lat: -23.5505,
@@ -108,34 +109,46 @@ function getCloudBgClass(percent, hasThunderstorm) {
 
 function getCloudIconEl(percent, hasThunderstorm, isNight) {
   const pct = Number(percent);
-  const period = isNight ? "night" : "day";
+  const hasPct = Number.isFinite(pct);
 
-  let code;
+  let fileName;
   let label;
 
   if (hasThunderstorm) {
-    code = "28";
-    label = isNight ? "Trovoadas (noite)" : "Trovoadas";
-  } else if (Number.isFinite(pct) && pct <= 5) {
-    code = "01";
+    if (hasPct && pct > 75) {
+      fileName = isNight
+        ? "MUITAS-NUVENS-NOITE-TROVOADAS.svg"
+        : "MUITAS-NUVENS-DIA-TROVOADAS.svg";
+      label = isNight ? "Muitas nuvens e trovoadas (noite)" : "Muitas nuvens e trovoadas";
+    } else if (hasPct && pct > 25) {
+      fileName = isNight
+        ? "NUVENS-ESPARSAS-NOITE-TROVOADAS.svg"
+        : "NUVENS-ESPARSAS-DIA-TROVOADAS.svg";
+      label = isNight ? "Nuvens esparsas e trovoadas (noite)" : "Nuvens esparsas e trovoadas";
+    } else {
+      fileName = "NUBLADO-TROVOADAS.svg";
+      label = isNight ? "Trovoadas (noite)" : "Trovoadas";
+    }
+  } else if (hasPct && pct <= 5) {
+    fileName = isNight ? "LUA.svg" : "SOL.svg";
     label = isNight ? "Noite limpa" : "Céu limpo";
-  } else if (Number.isFinite(pct) && pct <= 25) {
-    code = "04";
+  } else if (hasPct && pct <= 25) {
+    fileName = isNight ? "POUCAS-NUVENS-NOITE.svg" : "POUCAS-NUVENS-DIA.svg";
     label = "Poucas nuvens";
-  } else if (Number.isFinite(pct) && pct <= 45) {
-    code = "07";
+  } else if (hasPct && pct <= 45) {
+    fileName = isNight ? "NUVENS-ESPARSAS-NOITE.svg" : "NUVENS-ESPARSAS-DIA.svg";
     label = "Nuvens esparsas";
-  } else if (Number.isFinite(pct) && pct <= 75) {
-    code = "19";
+  } else if (hasPct && pct <= 75) {
+    fileName = isNight ? "MUITAS-NUVENS-NOITE.svg" : "MUITAS-NUVENS-DIA.svg";
     label = "Muitas nuvens";
   } else {
-    code = "22";
+    fileName = "NUBLADO.svg";
     label = isNight ? "Noite nublada" : "Nublado";
   }
 
   const img = document.createElement("img");
   img.className = "card-weather-icon";
-  img.src = `icons/meteoblue/${code}_${period}.svg`;
+  img.src = `${WEATHER_ICON_BASE_PATH}/${fileName}`;
   img.alt = label;
   img.title = label;
   return img;
