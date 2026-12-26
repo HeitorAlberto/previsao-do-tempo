@@ -562,7 +562,7 @@ function renderNextHoursCards(data, sunTimes) {
     const isoTime = hourly.time[i];
     const [datePart, timePart] = isoTime.split("T");
     const hourNum = parseInt(timePart.split(":")[0], 10);
-    const hourLabel = i === startIdx ? `${timePart.slice(0, 5)} (agora)` : timePart.slice(0, 5);
+    const hourLabel = i === startIdx ? `${timePart.slice(0, 2)}h (agora)` : `${timePart.slice(0, 2)}h`;
 
     const tempVal =
       hourly.temperature_2m && hourly.temperature_2m[i] !== null

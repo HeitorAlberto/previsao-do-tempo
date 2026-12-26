@@ -409,7 +409,7 @@ function renderHoursForSlot(slot) {
         : 0;
     totalRain += precipVal;
 
-    const timeStr = `${String(hourNum).padStart(2, "0")}:00`;
+    const timeStr = `${String(hourNum).padStart(2, "0")}h`;
     const tempStr = h.temp !== null && h.temp !== undefined ? `${Math.round(h.temp)}°` : "--";
     const rainStr = `${precipVal.toFixed(1)} mm`;
     const gustStr =
