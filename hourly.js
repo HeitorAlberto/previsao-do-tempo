@@ -125,15 +125,15 @@ function getCloudIconEl(percent, hasThunderstorm, isNight) {
       fileName = isNight
         ? "MUITAS-NUVENS-NOITE-TROVOADAS.svg"
         : "MUITAS-NUVENS-DIA-TROVOADAS.svg";
-      label = isNight ? "Muitas nuvens e trovoadas (noite)" : "Muitas nuvens e trovoadas";
+      label = isNight ? "Trovoadas" : "Trovoadas";
     } else if (hasPct && pct > 25) {
       fileName = isNight
         ? "NUVENS-ESPARSAS-NOITE-TROVOADAS.svg"
         : "NUVENS-ESPARSAS-DIA-TROVOADAS.svg";
-      label = isNight ? "Nuvens esparsas e trovoadas (noite)" : "Nuvens esparsas e trovoadas";
+      label = isNight ? "Trovoadas" : "Trovoadas";
     } else {
       fileName = "NUBLADO-TROVOADAS.svg";
-      label = isNight ? "Trovoadas (noite)" : "Trovoadas";
+      label = isNight ? "Trovoadas" : "Trovoadas";
     }
   } else if (hasPct && pct <= 5) {
     fileName = isNight ? "LUA.svg" : "SOL.svg";
@@ -149,7 +149,7 @@ function getCloudIconEl(percent, hasThunderstorm, isNight) {
     label = "Muitas nuvens";
   } else {
     fileName = "NUBLADO.svg";
-    label = isNight ? "Noite nublada" : "Nublado";
+    label = isNight ? "Nublado" : "Nublado";
   }
 
   const img = document.createElement("img");

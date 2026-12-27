@@ -116,18 +116,13 @@ function getCloudIconEl(percent, hasThunderstorm, isNight) {
 
   if (hasThunderstorm) {
     if (hasPct && pct > 75) {
+      fileName = "NUBLADO-TROVOADAS.svg";
+      label = "Trovoadas";
+    } else {
       fileName = isNight
         ? "MUITAS-NUVENS-NOITE-TROVOADAS.svg"
         : "MUITAS-NUVENS-DIA-TROVOADAS.svg";
-      label = isNight ? "Muitas nuvens e trovoadas (noite)" : "Muitas nuvens e trovoadas";
-    } else if (hasPct && pct > 25) {
-      fileName = isNight
-        ? "NUVENS-ESPARSAS-NOITE-TROVOADAS.svg"
-        : "NUVENS-ESPARSAS-DIA-TROVOADAS.svg";
-      label = isNight ? "Nuvens esparsas e trovoadas (noite)" : "Nuvens esparsas e trovoadas";
-    } else {
-      fileName = "NUBLADO-TROVOADAS.svg";
-      label = isNight ? "Trovoadas (noite)" : "Trovoadas";
+      label = "Trovoadas";
     }
   } else if (hasPct && pct <= 5) {
     fileName = isNight ? "LUA.svg" : "SOL.svg";
