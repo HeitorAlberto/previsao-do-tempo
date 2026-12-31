@@ -1,0 +1,816 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Previsão do Tempo — ECMWF 15 Dias</title>
+  <style>
+    @import url('https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,100..900;1,100..900&display=swap');
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: "Montserrat", sans-serif !important;
+    }
+
+    body {
+      background-color: #f4f6f8;
+      color: #1f2937;
+      line-height: 1.5;
+      padding: 20px 16px 40px;
+    }
+
+    .container {
+      max-width: 780px;
+      margin: 0 auto;
+    }
+
+    header {
+      margin-bottom: 20px;
+    }
+
+    header h1 {
+      font-weight: 700;
+      color: #111827;
+    }
+
+    header p {
+      color: #6b7280;
+    }
+
+    /* Busca e autocomplete */
+    .search-box {
+      position: relative;
+      margin-bottom: 14px;
+    }
+
+    .search-input-wrap {
+      display: flex;
+      gap: 8px;
+    }
+
+    #search-input {
+      flex: 1;
+      padding: 10px 14px;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      background: #fff;
+      color: #111827;
+      outline: none;
+    }
+
+    #search-input:focus {
+      border-color: #2563eb;
+    }
+
+    #search-btn {
+      padding: 10px 16px;
+      font-weight: 600;
+      border: none;
+      border-radius: 8px;
+      background: #2563eb;
+      color: #fff;
+      cursor: pointer;
+    }
+
+    #search-btn:hover {
+      background: #1d4ed8;
+    }
+
+    #suggestions {
+      position: absolute;
+      top: calc(100% + 4px);
+      left: 0;
+      right: 0;
+      background: #fff;
+      border: 1px solid #d1d5db;
+      border-radius: 8px;
+      box-shadow: 0 8px 20px rgba(0, 0, 0, 0.08);
+      z-index: 20;
+      max-height: 260px;
+      overflow-y: auto;
+      display: none;
+    }
+
+    .suggestion-item {
+      padding: 10px 14px;
+      cursor: pointer;
+      border-bottom: 1px solid #f3f4f6;
+    }
+
+    .suggestion-item:last-child {
+      border-bottom: none;
+    }
+
+    .suggestion-item:hover {
+      background: #eff6ff;
+    }
+
+    .suggestion-sub {
+      display: block;
+      color: #6b7280;
+    }
+
+    /* Histórico */
+    .history-wrap {
+      margin-bottom: 20px;
+      display: none;
+    }
+
+    .history-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      color: #6b7280;
+    }
+
+    .clear-history-btn {
+      background: none;
+      border: none;
+      color: #6b7280;
+      cursor: pointer;
+      text-decoration: underline;
+    }
+
+    .clear-history-btn:hover {
+      color: #dc2626;
+    }
+
+    #history-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .history-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 4px 10px;
+      background: #fff;
+      border: 1px solid #d1d5db;
+      border-radius: 999px;
+      color: #374151;
+      cursor: pointer;
+    }
+
+    .history-chip:hover {
+      border-color: #2563eb;
+      color: #1d4ed8;
+    }
+
+    .history-remove {
+      background: none;
+      border: none;
+      color: #9ca3af;
+      line-height: 1;
+      cursor: pointer;
+      padding: 0 2px;
+    }
+
+    .history-remove:hover {
+      color: #dc2626;
+    }
+
+    /* Status / Título da cidade */
+    #location-title {
+      font-weight: 700;
+      color: #111827;
+      margin-bottom: 4px;
+    }
+
+    #status-msg {
+      color: #6b7280;
+      margin-bottom: 12px;
+    }
+
+    #status-msg.error {
+      color: #dc2626;
+    }
+
+    /* Lista de cards dos 15 dias */
+    #forecast-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .day-card {
+      background: #fff;
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+      padding: 12px 16px;
+      cursor: pointer;
+      transition: border-color 0.15s, background-color 0.15s;
+    }
+
+    .day-card:hover {
+      border-color: #2563eb;
+      background: #f9fbff;
+    }
+
+    .day-date {
+      font-weight: bolder;
+      color: orange;
+      margin-bottom: 4px;
+    }
+
+    /* Grid para alinhar todas as colunas à esquerda em todos os cards */
+    .day-summary {
+      display: grid;
+      grid-template-columns: 1fr 1fr 1fr 1fr;
+      gap: 12px;
+      align-items: center;
+      text-align: left;
+      color: #374151;
+    }
+
+    .day-condition {
+      color: #9b9b9b;
+      font-weight: bolder;
+    }
+
+
+    /* Modal hora a hora */
+    .modal-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(17, 24, 39, 0.55);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      z-index: 50;
+    }
+
+    .modal-overlay.open {
+      display: flex;
+    }
+
+    .modal-box {
+      background: #fff;
+      border-radius: 10px;
+      width: 100%;
+      max-width: 680px;
+      max-height: 88vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.18);
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 14px 18px;
+      border-bottom: 1px solid #e5e7eb;
+    }
+
+    .modal-header h2 {
+      font-weight: 700;
+      color: #111827;
+    }
+
+    .modal-close {
+      background: none;
+      border: 1px solid #d1d5db;
+      border-radius: 6px;
+      padding: 4px 10px;
+      color: #374151;
+      cursor: pointer;
+    }
+
+    .modal-close:hover {
+      background: #f3f4f6;
+    }
+
+    .modal-body {
+      padding: 16px 18px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .period-group {
+      border: 1px solid #e5e7eb;
+      border-radius: 8px;
+    }
+
+    .period-title {
+      background: #f9fafb;
+      padding: 8px 12px;
+      font-weight: 700;
+      color: #374151;
+      border-bottom: 1px solid #e5e7eb;
+    }
+
+    .hour-row {
+      display: grid;
+      grid-template-columns: 56px 56px 1fr 64px 110px;
+      gap: 10px;
+      align-items: center;
+      text-align: left;
+      padding: 8px 12px;
+      border-bottom: 1px solid #f3f4f6;
+    }
+
+    .hour-row:last-child {
+      border-bottom: none;
+    }
+
+    .hour-header {
+      font-weight: 600;
+      color: #6b7280;
+      background: #ffffff;
+    }
+
+
+    @media (max-width: 600px) {
+      .day-summary {
+        grid-template-columns: 1fr 1fr;
+        gap: 4px 12px;
+      }
+
+      .hour-row {
+        grid-template-columns: 48px 46px 1fr 52px 86px;
+        gap: 6px;
+        padding: 7px 10px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <h1>Previsão do Tempo</h1>
+      <p>Modelo ECMWF IFS (Open-Meteo)</p>
+    </header>
+
+    <div class="search-box">
+      <div class="search-input-wrap">
+        <input
+          type="text"
+          id="search-input"
+          placeholder="Digite uma cidade..."
+          autocomplete="off"
+        />
+        <button id="search-btn" type="button">Buscar</button>
+      </div>
+      <div id="suggestions"></div>
+    </div>
+
+    <div class="history-wrap" id="history-wrap">
+      <div class="history-header">
+        <span>Buscas recentes</span>
+        <button type="button" class="clear-history-btn" id="clear-history-btn">Limpar tudo</button>
+      </div>
+      <div id="history-list"></div>
+    </div>
+
+    <div id="location-title"></div>
+    <div id="status-msg">Busque uma cidade para ver a previsão dos próximos 15 dias.</div>
+    <div id="forecast-list"></div>
+  </div>
+
+  <div class="modal-overlay" id="modal-overlay" role="dialog" aria-modal="true">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h2 id="modal-title">Detalhes do dia</h2>
+        <button type="button" class="modal-close" id="modal-close">Fechar</button>
+      </div>
+      <div class="modal-body" id="modal-body"></div>
+    </div>
+  </div>
+
+  <script>
+    const HISTORY_KEY = "meteo_ecmwf_history_v1";
+    const MAX_HISTORY = 8;
+
+    const searchInput = document.getElementById("search-input");
+    const searchBtn = document.getElementById("search-btn");
+    const suggestionsEl = document.getElementById("suggestions");
+    const historyWrap = document.getElementById("history-wrap");
+    const historyList = document.getElementById("history-list");
+    const clearHistoryBtn = document.getElementById("clear-history-btn");
+    const locationTitle = document.getElementById("location-title");
+    const statusMsg = document.getElementById("status-msg");
+    const forecastList = document.getElementById("forecast-list");
+
+    const modalOverlay = document.getElementById("modal-overlay");
+    const modalTitle = document.getElementById("modal-title");
+    const modalBody = document.getElementById("modal-body");
+    const modalClose = document.getElementById("modal-close");
+
+    let debounceTimer = null;
+    let lastSuggestions = [];
+    let currentDaysData = [];
+
+    const WEEKDAYS = [
+      "Domingo",
+      "Segunda",
+      "Terça",
+      "Quarta",
+      "Quinta",
+      "Sexta",
+      "Sábado"
+    ];
+
+    const PERIODS = [
+      { label: "Madrugada (00h - 05h)", start: 0, end: 5 },
+      { label: "Manhã (06h - 11h)", start: 6, end: 11 },
+      { label: "Tarde (12h - 17h)", start: 12, end: 17 },
+      { label: "Noite (18h - 23h)", start: 18, end: 23 }
+    ];
+
+    function el(tag, className, text) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined && text !== null) node.textContent = text;
+      return node;
+    }
+
+    function clearEl(node) {
+      while (node.firstChild) node.removeChild(node.firstChild);
+    }
+
+    function getHistory() {
+      try {
+        const raw = localStorage.getItem(HISTORY_KEY);
+        return raw ? JSON.parse(raw) : [];
+      } catch {
+        return [];
+      }
+    }
+
+    function saveHistory(list) {
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(list));
+    }
+
+    function addToHistory(place) {
+      const list = getHistory().filter(
+        (item) => !(item.latitude === place.latitude && item.longitude === place.longitude)
+      );
+      list.unshift(place);
+      if (list.length > MAX_HISTORY) list.length = MAX_HISTORY;
+      saveHistory(list);
+      renderHistory();
+    }
+
+    function removeFromHistory(index) {
+      const list = getHistory();
+      list.splice(index, 1);
+      saveHistory(list);
+      renderHistory();
+    }
+
+    function renderHistory() {
+      const list = getHistory();
+      clearEl(historyList);
+      if (list.length === 0) {
+        historyWrap.style.display = "none";
+        return;
+      }
+      historyWrap.style.display = "block";
+
+      list.forEach((place, idx) => {
+        const chip = el("div", "history-chip");
+        const label = el("span", null, formatPlaceLabel(place));
+        label.addEventListener("click", () => selectPlace(place));
+
+        const removeBtn = el("button", "history-remove", "x");
+        removeBtn.type = "button";
+        removeBtn.title = "Remover do histórico";
+        removeBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          removeFromHistory(idx);
+        });
+
+        chip.appendChild(label);
+        chip.appendChild(removeBtn);
+        historyList.appendChild(chip);
+      });
+    }
+
+    function formatPlaceLabel(place) {
+      return place.admin1 ? `${place.name}, ${place.admin1}` : place.name;
+    }
+
+    function setStatus(text, isError = false) {
+      statusMsg.textContent = text;
+      statusMsg.className = isError ? "error" : "";
+    }
+
+    function isThunderstormCode(code) {
+      return code === 95 || code === 96 || code === 99;
+    }
+
+    function cloudCoverToText(percent) {
+      if (percent <= 15) return "Céu limpo ";
+      if (percent <= 35) return "Poucas nuvens ";
+      if (percent <= 65) return "Nuvens esparsas ";
+      if (percent <= 85) return "Muitas nuvens ";
+      return "Encoberto ";
+    }
+
+    // Média aparada: exclui os 20% menores e 20% maiores valores isolados
+    function trimmedMean(values) {
+      const valid = values.filter((v) => typeof v === "number" && !Number.isNaN(v));
+      if (valid.length === 0) return 0;
+      const sorted = [...valid].sort((a, b) => a - b);
+      const cut = Math.floor(sorted.length * 0.2);
+      const slice = sorted.length - cut * 2 > 0 ? sorted.slice(cut, sorted.length - cut) : sorted;
+      const sum = slice.reduce((acc, v) => acc + v, 0);
+      return sum / slice.length;
+    }
+
+    function formatDateHeader(isoDate) {
+      const [y, m, d] = isoDate.split("-").map(Number);
+      const dateObj = new Date(y, m - 1, d);
+      const dd = String(d).padStart(2, "0");
+      const mm = String(m).padStart(2, "0");
+      return `${dd}/${mm} - ${WEEKDAYS[dateObj.getDay()]}`;
+    }
+
+    function formatRain(mm) {
+      if (!mm || mm < 0.1) return "0.0 mm";
+      return `${mm % 1 === 0 ? mm.toFixed(0) : mm.toFixed(1)} mm`;
+    }
+
+    async function fetchSuggestions(query) {
+      if (query.trim().length < 2) {
+        suggestionsEl.style.display = "none";
+        lastSuggestions = [];
+        return;
+      }
+
+      try {
+        const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(
+          query.trim()
+        )}&count=6&language=pt&format=json`;
+        const res = await fetch(url);
+        if (!res.ok) throw new Error("Erro ao buscar cidades");
+        const data = await res.json();
+        lastSuggestions = data.results || [];
+        renderSuggestions(lastSuggestions);
+      } catch {
+        suggestionsEl.style.display = "none";
+      }
+    }
+
+    function renderSuggestions(results) {
+      clearEl(suggestionsEl);
+      if (!results.length) {
+        suggestionsEl.style.display = "none";
+        return;
+      }
+
+      results.forEach((place) => {
+        const item = el("div", "suggestion-item");
+        const main = el("span", null, place.name);
+        const parts = [place.admin1, place.country].filter(Boolean).join(" - ");
+        const sub = el("span", "suggestion-sub", parts);
+        item.appendChild(main);
+        if (parts) item.appendChild(sub);
+
+        item.addEventListener("click", () => {
+          selectPlace({
+            name: place.name,
+            admin1: place.admin1 || "",
+            country: place.country || "",
+            latitude: place.latitude,
+            longitude: place.longitude
+          });
+        });
+
+        suggestionsEl.appendChild(item);
+      });
+
+      suggestionsEl.style.display = "block";
+    }
+
+    async function fetchForecastData(lat, lon) {
+      const hourlyParams =
+        "temperature_2m,precipitation,cloud_cover,wind_gusts_10m,weather_code";
+      const common = `latitude=${lat}&longitude=${lon}&hourly=${hourlyParams}&forecast_days=15&timezone=auto`;
+
+      // Tenta primeiro o endpoint ECMWF direto; se não retornar 15 dias, usa forecast com modelo ecmwf_ifs025
+      const urls = [
+        `https://api.open-meteo.com/v1/ecmwf?${common}`,
+        `https://api.open-meteo.com/v1/forecast?${common}&models=ecmwf_ifs025`
+      ];
+
+      for (const url of urls) {
+        try {
+          const res = await fetch(url);
+          if (!res.ok) continue;
+          const data = await res.json();
+          if (data.hourly && data.hourly.time && data.hourly.time.length >= 24) {
+            return data;
+          }
+        } catch {
+          // tenta o próximo fallback
+        }
+      }
+      throw new Error("Não foi possível obter a previsão ECMWF no momento.");
+    }
+
+    function processDays(apiData) {
+      const h = apiData.hourly;
+      const byDay = new Map();
+
+      for (let i = 0; i < h.time.length; i++) {
+        const timestamp = h.time[i];
+        const [date, timeStr] = timestamp.split("T");
+        const hour = parseInt(timeStr.slice(0, 2), 10);
+
+        if (!byDay.has(date)) byDay.set(date, []);
+        byDay.get(date).push({
+          hour,
+          timeLabel: `${String(hour).padStart(2, "0")}:00`,
+          temp: h.temperature_2m ? h.temperature_2m[i] : null,
+          rain: h.precipitation ? h.precipitation[i] : 0,
+          cloud: h.cloud_cover ? h.cloud_cover[i] : 0,
+          gust: h.wind_gusts_10m ? h.wind_gusts_10m[i] : 0,
+          weatherCode: h.weather_code ? h.weather_code[i] : null
+        });
+      }
+
+      const days = [];
+      for (const [date, hours] of byDay.entries()) {
+        if (days.length >= 15) break;
+
+        const temps = hours.map((x) => x.temp).filter((v) => v !== null);
+        const minTemp = temps.length ? Math.round(Math.min(...temps)) : 0;
+        const maxTemp = temps.length ? Math.round(Math.max(...temps)) : 0;
+
+        const totalRain = hours.reduce((acc, x) => acc + (x.rain || 0), 0);
+        const maxGust = Math.round(
+          Math.max(0, ...hours.map((x) => (typeof x.gust === "number" ? x.gust : 0)))
+        );
+
+        // Média aparada diurna (06h às 18h) para descrição de nuvens
+        const daytimeClouds = hours
+          .filter((x) => x.hour >= 6 && x.hour <= 18)
+          .map((x) => x.cloud);
+        const avgCloud = trimmedMean(daytimeClouds.length ? daytimeClouds : hours.map((x) => x.cloud));
+        const hasThunder = hours.some((x) => isThunderstormCode(x.weatherCode));
+        const condition = cloudCoverToText(avgCloud) + (hasThunder ? "com trovoadas" : "");
+
+        days.push({
+          date,
+          dateHeader: formatDateHeader(date),
+          minTemp,
+          maxTemp,
+          condition,
+          totalRain,
+          maxGust,
+          hours
+        });
+      }
+
+      return days;
+    }
+
+    function renderForecast(days) {
+      clearEl(forecastList);
+      days.forEach((day) => {
+        const card = el("div", "day-card");
+        card.setAttribute("role", "button");
+        card.setAttribute("tabindex", "0");
+
+        const dateEl = el("div", "day-date", day.dateHeader);
+        const summaryEl = el("div", "day-summary");
+
+        summaryEl.appendChild(el("span", "day-condition", day.condition));
+        summaryEl.appendChild(el("span", "day-temp", `${day.minTemp}° a ${day.maxTemp}°`));
+        summaryEl.appendChild(el("span", "day-rain", formatRain(day.totalRain)));
+        summaryEl.appendChild(el("span", "day-gust", `Rajadas: ${day.maxGust} km/h`));
+
+        card.appendChild(dateEl);
+        card.appendChild(summaryEl);
+
+        card.addEventListener("click", () => openModal(day));
+        card.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            openModal(day);
+          }
+        });
+
+        forecastList.appendChild(card);
+      });
+    }
+
+    function openModal(day) {
+      modalTitle.textContent = `${day.dateHeader} — Hora a hora`;
+      clearEl(modalBody);
+
+      PERIODS.forEach((period) => {
+        const items = day.hours.filter((h) => h.hour >= period.start && h.hour <= period.end);
+        if (items.length === 0) return;
+
+        const group = el("div", "period-group");
+        group.appendChild(el("div", "period-title", period.label));
+
+
+        items.forEach((h) => {
+          const row = el("div", "hour-row");
+          const cond =
+            cloudCoverToText(h.cloud) + (isThunderstormCode(h.weatherCode) ? " / trovoada" : "");
+          const tempStr = h.temp !== null ? `${Math.round(h.temp)}°` : "-";
+          const gustStr = `${Math.round(h.gust || 0)} km/h`;
+
+          row.appendChild(el("span", "hour-time", h.timeLabel));
+          row.appendChild(el("span", "hour-temp", tempStr));
+          row.appendChild(el("span", null, cond));
+          row.appendChild(el("span", "hour-rain", formatRain(h.rain)));
+          row.appendChild(el("span", "hour-gust", gustStr));
+          group.appendChild(row);
+        });
+
+        modalBody.appendChild(group);
+      });
+
+      modalOverlay.classList.add("open");
+    }
+
+    function closeModal() {
+      modalOverlay.classList.remove("open");
+    }
+
+    async function selectPlace(place) {
+      suggestionsEl.style.display = "none";
+      searchInput.value = formatPlaceLabel(place);
+      locationTitle.textContent = [place.name, place.admin1, place.country]
+        .filter(Boolean)
+        .join(", ");
+      setStatus("Carregando previsão...");
+      clearEl(forecastList);
+
+      try {
+        const data = await fetchForecastData(place.latitude, place.longitude);
+        currentDaysData = processDays(data);
+        addToHistory(place);
+        setStatus(`Exibindo ${currentDaysData.length} dias. Clique em um dia para ver hora a hora.`);
+        renderForecast(currentDaysData);
+      } catch (err) {
+        setStatus(err.message || "Erro ao carregar previsão.", true);
+      }
+    }
+
+    // Eventos
+    searchInput.addEventListener("input", () => {
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => fetchSuggestions(searchInput.value), 300);
+    });
+
+    searchBtn.addEventListener("click", () => {
+      if (lastSuggestions.length > 0) {
+        const first = lastSuggestions[0];
+        selectPlace({
+          name: first.name,
+          admin1: first.admin1 || "",
+          country: first.country || "",
+          latitude: first.latitude,
+          longitude: first.longitude
+        });
+      } else {
+        fetchSuggestions(searchInput.value);
+      }
+    });
+
+    searchInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        searchBtn.click();
+      }
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest(".search-box")) {
+        suggestionsEl.style.display = "none";
+      }
+    });
+
+    clearHistoryBtn.addEventListener("click", () => {
+      saveHistory([]);
+      renderHistory();
+    });
+
+    modalClose.addEventListener("click", closeModal);
+    modalOverlay.addEventListener("click", (e) => {
+      if (e.target === modalOverlay) closeModal();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") closeModal();
+    });
+
+    // Inicialização
+    renderHistory();
+  </script>
+</body>
+</html>
