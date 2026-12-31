@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Previsão do Tempo — ECMWF 15 Dias</title>
+  <title>Previsão do Tempo</title>
   <style>
     @import url('https://fonts.googleapis.com/css2?family=Montserrat:ital,wght@0,100..900;1,100..900&display=swap');
 
@@ -53,7 +53,7 @@
     #search-input {
       flex: 1;
       padding: 10px 14px;
-      border: 1px solid #d1d5db;
+      border: 2px solid #d1d5db;
       border-radius: 8px;
       background: #fff;
       color: #111827;
@@ -150,15 +150,14 @@
       gap: 6px;
       padding: 4px 10px;
       background: #fff;
-      border: 1px solid #d1d5db;
+      border: 2px solid #d1d5db;
       border-radius: 999px;
       color: #374151;
       cursor: pointer;
     }
 
     .history-chip:hover {
-      border-color: #2563eb;
-      color: #1d4ed8;
+      border-color: #555555;
     }
 
     .history-remove {
@@ -199,7 +198,7 @@
 
     .day-card {
       background: #fff;
-      border: 1px solid #e5e7eb;
+      border: 2px solid #e5e7eb;
       border-radius: 8px;
       padding: 12px 16px;
       cursor: pointer;
@@ -207,13 +206,12 @@
     }
 
     .day-card:hover {
-      border-color: #2563eb;
+      border-color: #555555;
       background: #f9fbff;
     }
 
     .day-date {
       font-weight: bolder;
-      color: orange;
       margin-bottom: 4px;
     }
 
@@ -225,14 +223,24 @@
       align-items: center;
       text-align: left;
       color: #374151;
+      font-weight: 600;
     }
 
     .day-condition {
       color: #9b9b9b;
-      font-weight: bolder;
     }
 
+    .day-temp {
+      color: brown;
+    }
 
+    .day-rain {
+      color: cornflowerblue;
+    }
+
+    .day-gust {
+      color: darkcyan; 
+    }
     /* Modal hora a hora */
     .modal-overlay {
       position: fixed;
@@ -328,7 +336,6 @@
       background: #ffffff;
     }
 
-
     @media (max-width: 600px) {
       .day-summary {
         grid-template-columns: 1fr 1fr;
@@ -420,10 +427,10 @@
     ];
 
     const PERIODS = [
-      { label: "Madrugada (00h - 05h)", start: 0, end: 5 },
-      { label: "Manhã (06h - 11h)", start: 6, end: 11 },
-      { label: "Tarde (12h - 17h)", start: 12, end: 17 },
-      { label: "Noite (18h - 23h)", start: 18, end: 23 }
+      { label: "", start: 0, end: 5 },
+      { label: "", start: 6, end: 11 },
+      { label: "", start: 12, end: 17 },
+      { label: "", start: 18, end: 23 }
     ];
 
     function el(tag, className, text) {
@@ -509,11 +516,11 @@
     }
 
     function cloudCoverToText(percent) {
-      if (percent <= 15) return "Céu limpo ";
+      if (percent <= 15) return "Poucas nuvens ";
       if (percent <= 35) return "Poucas nuvens ";
       if (percent <= 65) return "Nuvens esparsas ";
       if (percent <= 85) return "Muitas nuvens ";
-      return "Encoberto ";
+      return "Nublado ";
     }
 
     // Média aparada: exclui os 20% menores e 20% maiores valores isolados
@@ -706,7 +713,7 @@
     }
 
     function openModal(day) {
-      modalTitle.textContent = `${day.dateHeader} — Hora a hora`;
+      modalTitle.textContent = `${day.dateHeader} - Hora a hora`;
       clearEl(modalBody);
 
       PERIODS.forEach((period) => {
@@ -715,7 +722,6 @@
 
         const group = el("div", "period-group");
         group.appendChild(el("div", "period-title", period.label));
-
 
         items.forEach((h) => {
           const row = el("div", "hour-row");
@@ -744,7 +750,6 @@
 
     async function selectPlace(place) {
       suggestionsEl.style.display = "none";
-      searchInput.value = formatPlaceLabel(place);
       locationTitle.textContent = [place.name, place.admin1, place.country]
         .filter(Boolean)
         .join(", ");
@@ -755,6 +760,8 @@
         const data = await fetchForecastData(place.latitude, place.longitude);
         currentDaysData = processDays(data);
         addToHistory(place);
+        searchInput.value = "";
+        lastSuggestions = [];
         setStatus(`Exibindo ${currentDaysData.length} dias. Clique em um dia para ver hora a hora.`);
         renderForecast(currentDaysData);
       } catch (err) {
