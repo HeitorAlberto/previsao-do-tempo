@@ -239,8 +239,9 @@
     }
 
     .day-gust {
-      color: darkcyan; 
+      color: darkcyan;
     }
+
     /* Modal hora a hora */
     .modal-overlay {
       position: fixed;
@@ -261,7 +262,7 @@
       background: #fff;
       border-radius: 10px;
       width: 100%;
-      max-width: 680px;
+      max-width: 740px;
       max-height: 88vh;
       display: flex;
       flex-direction: column;
@@ -275,6 +276,7 @@
       align-items: center;
       padding: 14px 18px;
       border-bottom: 1px solid #e5e7eb;
+      flex-shrink: 0;
     }
 
     .modal-header h2 {
@@ -304,48 +306,58 @@
     }
 
     .period-group {
-      border: 1px solid #e5e7eb;
+      flex-shrink: 0;
+      border: 2px solid #e5e7eb;
       border-radius: 8px;
+      background: #fff;
     }
 
     .period-title {
       background: #f9fafb;
-      padding: 8px 12px;
+      padding: 8px 14px;
       font-weight: 700;
       color: #374151;
-      border-bottom: 1px solid #e5e7eb;
+      border-bottom: 2px solid #e5e7eb;
+      border-radius: 6px 6px 0 0;
     }
 
-    .hour-row {
+    .hour-card {
+      background: #fff;
+      padding: 12px 16px;
+      border-bottom: 1px solid #e5e7eb;
+      transition: background-color 0.15s;
+    }
+
+    .hour-card:last-child {
+      border-bottom: none;
+      border-radius: 0 0 6px 6px;
+    }
+
+    .hour-card:hover {
+      background: #f9fbff;
+    }
+
+    .hour-time {
+      font-weight: bolder;
+      color: #111827;
+      margin-bottom: 4px;
+    }
+
+    .hour-summary {
       display: grid;
-      grid-template-columns: 56px 56px 1fr 64px 110px;
-      gap: 10px;
+      grid-template-columns: 1fr 1fr 1fr 1fr;
+      gap: 12px;
       align-items: center;
       text-align: left;
-      padding: 8px 12px;
-      border-bottom: 1px solid #f3f4f6;
-    }
-
-    .hour-row:last-child {
-      border-bottom: none;
-    }
-
-    .hour-header {
+      color: #374151;
       font-weight: 600;
-      color: #6b7280;
-      background: #ffffff;
     }
 
     @media (max-width: 600px) {
-      .day-summary {
+      .day-summary,
+      .hour-summary {
         grid-template-columns: 1fr 1fr;
         gap: 4px 12px;
-      }
-
-      .hour-row {
-        grid-template-columns: 48px 46px 1fr 52px 86px;
-        gap: 6px;
-        padding: 7px 10px;
       }
     }
   </style>
@@ -427,10 +439,10 @@
     ];
 
     const PERIODS = [
-      { label: "", start: 0, end: 5 },
-      { label: "", start: 6, end: 11 },
-      { label: "", start: 12, end: 17 },
-      { label: "", start: 18, end: 23 }
+      { label: "Madrugada (00h - 05h)", start: 0, end: 5 },
+      { label: "Manhã (06h - 11h)", start: 6, end: 11 },
+      { label: "Tarde (12h - 17h)", start: 12, end: 17 },
+      { label: "Noite (18h - 23h)", start: 18, end: 23 }
     ];
 
     function el(tag, className, text) {
@@ -516,11 +528,16 @@
     }
 
     function cloudCoverToText(percent) {
-      if (percent <= 15) return "Poucas nuvens ";
-      if (percent <= 35) return "Poucas nuvens ";
-      if (percent <= 65) return "Nuvens esparsas ";
-      if (percent <= 85) return "Muitas nuvens ";
-      return "Nublado ";
+      if (percent <= 15) return "Poucas nuvens";
+      if (percent <= 35) return "Poucas nuvens";
+      if (percent <= 65) return "Nuvens esparsas";
+      if (percent <= 85) return "Muitas nuvens";
+      return "Nublado";
+    }
+
+    function formatConditionText(cloudPercent, weatherCode) {
+      const base = cloudCoverToText(cloudPercent);
+      return isThunderstormCode(weatherCode) ? `${base} com trovoadas` : base;
     }
 
     // Média aparada: exclui os 20% menores e 20% maiores valores isolados
@@ -604,7 +621,6 @@
         "temperature_2m,precipitation,cloud_cover,wind_gusts_10m,weather_code";
       const common = `latitude=${lat}&longitude=${lon}&hourly=${hourlyParams}&forecast_days=15&timezone=auto`;
 
-      // Tenta primeiro o endpoint ECMWF direto; se não retornar 15 dias, usa forecast com modelo ecmwf_ifs025
       const urls = [
         `https://api.open-meteo.com/v1/ecmwf?${common}`,
         `https://api.open-meteo.com/v1/forecast?${common}&models=ecmwf_ifs025`
@@ -615,7 +631,7 @@
           const res = await fetch(url);
           if (!res.ok) continue;
           const data = await res.json();
-          if (data.hourly && data.hourly.time && data.hourly.time.length >= 24) {
+          if (data.hourly && Array.isArray(data.hourly.time) && data.hourly.time.length >= 24) {
             return data;
           }
         } catch {
@@ -631,7 +647,7 @@
 
       for (let i = 0; i < h.time.length; i++) {
         const timestamp = h.time[i];
-        const [date, timeStr] = timestamp.split("T");
+        const [date, timeStr = "00:00"] = timestamp.split("T");
         const hour = parseInt(timeStr.slice(0, 2), 10);
 
         if (!byDay.has(date)) byDay.set(date, []);
@@ -650,11 +666,11 @@
       for (const [date, hours] of byDay.entries()) {
         if (days.length >= 15) break;
 
-        const temps = hours.map((x) => x.temp).filter((v) => v !== null);
+        const temps = hours.map((x) => x.temp).filter((v) => typeof v === "number" && !Number.isNaN(v));
         const minTemp = temps.length ? Math.round(Math.min(...temps)) : 0;
         const maxTemp = temps.length ? Math.round(Math.max(...temps)) : 0;
 
-        const totalRain = hours.reduce((acc, x) => acc + (x.rain || 0), 0);
+        const totalRain = hours.reduce((acc, x) => acc + (typeof x.rain === "number" ? x.rain : 0), 0);
         const maxGust = Math.round(
           Math.max(0, ...hours.map((x) => (typeof x.gust === "number" ? x.gust : 0)))
         );
@@ -665,7 +681,7 @@
           .map((x) => x.cloud);
         const avgCloud = trimmedMean(daytimeClouds.length ? daytimeClouds : hours.map((x) => x.cloud));
         const hasThunder = hours.some((x) => isThunderstormCode(x.weatherCode));
-        const condition = cloudCoverToText(avgCloud) + (hasThunder ? "com trovoadas" : "");
+        const condition = formatConditionText(avgCloud, hasThunder ? 95 : null);
 
         days.push({
           date,
@@ -692,10 +708,22 @@
         const dateEl = el("div", "day-date", day.dateHeader);
         const summaryEl = el("div", "day-summary");
 
-        summaryEl.appendChild(el("span", "day-condition", day.condition));
-        summaryEl.appendChild(el("span", "day-temp", `${day.minTemp}° a ${day.maxTemp}°`));
-        summaryEl.appendChild(el("span", "day-rain", formatRain(day.totalRain)));
-        summaryEl.appendChild(el("span", "day-gust", `Rajadas: ${day.maxGust} km/h`));
+        const condEl = el("span", "day-condition", day.condition);
+        condEl.title = "Nebulosidade";
+
+        const tempEl = el("span", "day-temp", `${day.minTemp}° a ${day.maxTemp}°`);
+        tempEl.title = "temperaturas";
+
+        const rainEl = el("span", "day-rain", formatRain(day.totalRain));
+        rainEl.title = "chuva acumulada";
+
+        const gustEl = el("span", "day-gust", `Rajadas: ${day.maxGust} km/h`);
+        gustEl.title = "Rajadas de vento";
+
+        summaryEl.appendChild(condEl);
+        summaryEl.appendChild(tempEl);
+        summaryEl.appendChild(rainEl);
+        summaryEl.appendChild(gustEl);
 
         card.appendChild(dateEl);
         card.appendChild(summaryEl);
@@ -724,18 +752,33 @@
         group.appendChild(el("div", "period-title", period.label));
 
         items.forEach((h) => {
-          const row = el("div", "hour-row");
-          const cond =
-            cloudCoverToText(h.cloud) + (isThunderstormCode(h.weatherCode) ? " / trovoada" : "");
-          const tempStr = h.temp !== null ? `${Math.round(h.temp)}°` : "-";
-          const gustStr = `${Math.round(h.gust || 0)} km/h`;
+          const card = el("div", "hour-card");
+          card.appendChild(el("div", "hour-time", h.timeLabel));
 
-          row.appendChild(el("span", "hour-time", h.timeLabel));
-          row.appendChild(el("span", "hour-temp", tempStr));
-          row.appendChild(el("span", null, cond));
-          row.appendChild(el("span", "hour-rain", formatRain(h.rain)));
-          row.appendChild(el("span", "hour-gust", gustStr));
-          group.appendChild(row);
+          const summary = el("div", "hour-summary");
+          const cond = formatConditionText(h.cloud, h.weatherCode);
+          const tempStr = typeof h.temp === "number" && !Number.isNaN(h.temp) ? `${Math.round(h.temp)}°` : "-";
+          const gustStr = `Rajadas: ${Math.round(h.gust || 0)} km/h`;
+
+          const condEl = el("span", "day-condition", cond);
+          condEl.title = "Nebulosidade";
+
+          const tempEl = el("span", "day-temp", tempStr);
+          tempEl.title = "temperaturas";
+
+          const rainEl = el("span", "day-rain", formatRain(h.rain));
+          rainEl.title = "chuva acumulada";
+
+          const gustEl = el("span", "day-gust", gustStr);
+          gustEl.title = "Rajadas de vento";
+
+          summary.appendChild(condEl);
+          summary.appendChild(tempEl);
+          summary.appendChild(rainEl);
+          summary.appendChild(gustEl);
+
+          card.appendChild(summary);
+          group.appendChild(card);
         });
 
         modalBody.appendChild(group);
