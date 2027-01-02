@@ -334,7 +334,6 @@
       border-radius: 0 0 6px 6px;
     }
 
-
     .hour-time {
       font-weight: bolder;
       color: #111827;
@@ -354,7 +353,6 @@
     .hour-card.current-hour {
       background-color: #f0f7ff;
     }
-
 
     @media (max-width: 600px) {
       .day-summary,
@@ -409,506 +407,518 @@
   </div>
 
   <script>
-      const HISTORY_KEY = "meteo_ecmwf_history_v1";
-      const MAX_HISTORY = 8;
+    const HISTORY_KEY = "meteo_ecmwf_history_v1";
+    const MAX_HISTORY = 8;
 
-      const searchInput = document.getElementById("search-input");
-      const searchBtn = document.getElementById("search-btn");
-      const suggestionsEl = document.getElementById("suggestions");
-      const historyWrap = document.getElementById("history-wrap");
-      const historyList = document.getElementById("history-list");
-      const clearHistoryBtn = document.getElementById("clear-history-btn");
-      const locationTitle = document.getElementById("location-title");
-      const statusMsg = document.getElementById("status-msg");
-      const forecastList = document.getElementById("forecast-list");
+    const searchInput = document.getElementById("search-input");
+    const searchBtn = document.getElementById("search-btn");
+    const suggestionsEl = document.getElementById("suggestions");
+    const historyWrap = document.getElementById("history-wrap");
+    const historyList = document.getElementById("history-list");
+    const clearHistoryBtn = document.getElementById("clear-history-btn");
+    const locationTitle = document.getElementById("location-title");
+    const statusMsg = document.getElementById("status-msg");
+    const forecastList = document.getElementById("forecast-list");
 
-      const modalOverlay = document.getElementById("modal-overlay");
-      const modalTitle = document.getElementById("modal-title");
-      const modalBody = document.getElementById("modal-body");
-      const modalClose = document.getElementById("modal-close");
+    const modalOverlay = document.getElementById("modal-overlay");
+    const modalTitle = document.getElementById("modal-title");
+    const modalBody = document.getElementById("modal-body");
+    const modalClose = document.getElementById("modal-close");
 
-      let debounceTimer = null;
-      let lastSuggestions = [];
-      let currentDaysData = [];
-      let currentTimezone = null;
+    let debounceTimer = null;
+    let lastSuggestions = [];
+    let currentDaysData = [];
+    let currentTimezone = null;
 
-      const WEEKDAYS = [
-        "Domingo",
-        "Segunda",
-        "Terça",
-        "Quarta",
-        "Quinta",
-        "Sexta",
-        "Sábado"
-      ];
+    const WEEKDAYS = [
+      "Domingo",
+      "Segunda",
+      "Terça",
+      "Quarta",
+      "Quinta",
+      "Sexta",
+      "Sábado"
+    ];
 
-      const PERIODS = [
-        { label: "00h até 05h", start: 0, end: 5 },
-        { label: "06h até 11h", start: 6, end: 11 },
-        { label: "12h até 17h", start: 12, end: 17 },
-        { label: "18h até 23h", start: 18, end: 23 }
-      ];
+    const PERIODS = [
+      { label: "00h até 05h", start: 0, end: 5 },
+      { label: "06h até 11h", start: 6, end: 11 },
+      { label: "12h até 17h", start: 12, end: 17 },
+      { label: "18h até 23h", start: 18, end: 23 }
+    ];
 
-      function el(tag, className, text) {
-        const node = document.createElement(tag);
-        if (className) node.className = className;
-        if (text !== undefined && text !== null) node.textContent = text;
-        return node;
-      }
+    function el(tag, className, text) {
+      const node = document.createElement(tag);
+      if (className) node.className = className;
+      if (text !== undefined && text !== null) node.textContent = text;
+      return node;
+    }
 
-      function clearEl(node) {
-        while (node.firstChild) node.removeChild(node.firstChild);
-      }
+    function clearEl(node) {
+      while (node.firstChild) node.removeChild(node.firstChild);
+    }
 
-      function getNowInTimezone(timeZone) {
-        const now = new Date();
-        if (timeZone) {
-          try {
-            const parts = new Intl.DateTimeFormat("en-CA", {
-              timeZone,
-              year: "numeric",
-              month: "2-digit",
-              day: "2-digit",
-              hour: "2-digit",
-              hourCycle: "h23"
-            }).formatToParts(now);
-
-            const map = Object.fromEntries(parts.map((p) => [p.type, p.value]));
-            return {
-              date: `${map.year}-${map.month}-${map.day}`,
-              hour: parseInt(map.hour, 10)
-            };
-          } catch {
-            // cai no relógio local se o fuso for inválido
-          }
-        }
-
-        const y = now.getFullYear();
-        const m = String(now.getMonth() + 1).padStart(2, "0");
-        const d = String(now.getDate()).padStart(2, "0");
-        return { date: `${y}-${m}-${d}`, hour: now.getHours() };
-      }
-
-      function getHistory() {
+    function getNowInTimezone(timeZone) {
+      const now = new Date();
+      if (timeZone) {
         try {
-          const raw = localStorage.getItem(HISTORY_KEY);
-          return raw ? JSON.parse(raw) : [];
+          const parts = new Intl.DateTimeFormat("en-CA", {
+            timeZone,
+            year: "numeric",
+            month: "2-digit",
+            day: "2-digit",
+            hour: "2-digit",
+            hourCycle: "h23"
+          }).formatToParts(now);
+
+          const map = Object.fromEntries(parts.map((p) => [p.type, p.value]));
+          return {
+            date: `${map.year}-${map.month}-${map.day}`,
+            hour: parseInt(map.hour, 10)
+          };
         } catch {
-          return [];
+          // cai no relógio local se o fuso for inválido
         }
       }
 
-      function saveHistory(list) {
-        localStorage.setItem(HISTORY_KEY, JSON.stringify(list));
+      const y = now.getFullYear();
+      const m = String(now.getMonth() + 1).padStart(2, "0");
+      const d = String(now.getDate()).padStart(2, "0");
+      return { date: `${y}-${m}-${d}`, hour: now.getHours() };
+    }
+
+    function getHistory() {
+      try {
+        const raw = localStorage.getItem(HISTORY_KEY);
+        return raw ? JSON.parse(raw) : [];
+      } catch {
+        return [];
       }
+    }
 
-      function addToHistory(place) {
-        const list = getHistory().filter(
-          (item) => !(item.latitude === place.latitude && item.longitude === place.longitude)
-        );
-        list.unshift(place);
-        if (list.length > MAX_HISTORY) list.length = MAX_HISTORY;
-        saveHistory(list);
-        renderHistory();
+    function saveHistory(list) {
+      localStorage.setItem(HISTORY_KEY, JSON.stringify(list));
+    }
+
+    function addToHistory(place) {
+      const list = getHistory().filter(
+        (item) => !(item.latitude === place.latitude && item.longitude === place.longitude)
+      );
+      list.unshift(place);
+      if (list.length > MAX_HISTORY) list.length = MAX_HISTORY;
+      saveHistory(list);
+      renderHistory();
+    }
+
+    function removeFromHistory(index) {
+      const list = getHistory();
+      list.splice(index, 1);
+      saveHistory(list);
+      renderHistory();
+    }
+
+    function renderHistory() {
+      const list = getHistory();
+      clearEl(historyList);
+      if (list.length === 0) {
+        historyWrap.style.display = "none";
+        return;
       }
+      historyWrap.style.display = "block";
 
-      function removeFromHistory(index) {
-        const list = getHistory();
-        list.splice(index, 1);
-        saveHistory(list);
-        renderHistory();
-      }
+      list.forEach((place, idx) => {
+        const chip = el("div", "history-chip");
+        const label = el("span", null, formatPlaceLabel(place));
+        label.addEventListener("click", () => selectPlace(place));
 
-      function renderHistory() {
-        const list = getHistory();
-        clearEl(historyList);
-        if (list.length === 0) {
-          historyWrap.style.display = "none";
-          return;
-        }
-        historyWrap.style.display = "block";
-
-        list.forEach((place, idx) => {
-          const chip = el("div", "history-chip");
-          const label = el("span", null, formatPlaceLabel(place));
-          label.addEventListener("click", () => selectPlace(place));
-
-          const removeBtn = el("button", "history-remove", "x");
-          removeBtn.type = "button";
-          removeBtn.title = "Remover do histórico";
-          removeBtn.addEventListener("click", (e) => {
-            e.stopPropagation();
-            removeFromHistory(idx);
-          });
-
-          chip.appendChild(label);
-          chip.appendChild(removeBtn);
-          historyList.appendChild(chip);
-        });
-      }
-
-      function formatPlaceLabel(place) {
-        return place.admin1 ? `${place.name}, ${place.admin1}` : place.name;
-      }
-
-      function setStatus(text, isError = false) {
-        statusMsg.textContent = text;
-        statusMsg.className = isError ? "error" : "";
-      }
-
-      function isThunderstormCode(code) {
-        return code === 95 || code === 96 || code === 99;
-      }
-
-      function cloudCoverToText(percent) {
-        if (percent <= 15) return "Poucas nuvens";
-        if (percent <= 35) return "Poucas nuvens";
-        if (percent <= 65) return "Nuvens esparsas";
-        if (percent <= 85) return "Muitas nuvens";
-        return "Nublado";
-      }
-
-      function formatConditionText(cloudPercent, weatherCode) {
-        const base = cloudCoverToText(cloudPercent);
-        return isThunderstormCode(weatherCode) ? `${base} com trovoadas` : base;
-      }
-
-      // Média aparada: exclui os 20% menores e 20% maiores valores isolados
-      function trimmedMean(values) {
-        const valid = values.filter((v) => typeof v === "number" && !Number.isNaN(v));
-        if (valid.length === 0) return 0;
-        const sorted = [...valid].sort((a, b) => a - b);
-        const cut = Math.floor(sorted.length * 0.2);
-        const slice = sorted.length - cut * 2 > 0 ? sorted.slice(cut, sorted.length - cut) : sorted;
-        const sum = slice.reduce((acc, v) => acc + v, 0);
-        return sum / slice.length;
-      }
-
-      function formatDateHeader(isoDate) {
-        const [y, m, d] = isoDate.split("-").map(Number);
-        const dateObj = new Date(y, m - 1, d);
-        const dd = String(d).padStart(2, "0");
-        const mm = String(m).padStart(2, "0");
-        return `${dd}/${mm} - ${WEEKDAYS[dateObj.getDay()]}`;
-      }
-
-      function formatRain(mm, prob) {
-        const rainText = !mm || mm < 0.1
-          ? "0.0 mm"
-          : `${mm % 1 === 0 ? mm.toFixed(0) : mm.toFixed(1)} mm`;
-        const probText = typeof prob === "number" && !Number.isNaN(prob)
-          ? `${Math.round(prob)}%`
-          : "-%";
-        return `${rainText} (${probText})`;
-      }
-
-      async function fetchSuggestions(query) {
-        if (query.trim().length < 2) {
-          suggestionsEl.style.display = "none";
-          lastSuggestions = [];
-          return;
-        }
-
-        try {
-          const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(
-            query.trim()
-          )}&count=6&language=pt&format=json`;
-          const res = await fetch(url);
-          if (!res.ok) throw new Error("Erro ao buscar cidades");
-          const data = await res.json();
-          lastSuggestions = data.results || [];
-          renderSuggestions(lastSuggestions);
-        } catch {
-          suggestionsEl.style.display = "none";
-        }
-      }
-
-      function renderSuggestions(results) {
-        clearEl(suggestionsEl);
-        if (!results.length) {
-          suggestionsEl.style.display = "none";
-          return;
-        }
-
-        results.forEach((place) => {
-          const item = el("div", "suggestion-item");
-          const main = el("span", null, place.name);
-          const parts = [place.admin1, place.country].filter(Boolean).join(" - ");
-          const sub = el("span", "suggestion-sub", parts);
-          item.appendChild(main);
-          if (parts) item.appendChild(sub);
-
-          item.addEventListener("click", () => {
-            selectPlace({
-              name: place.name,
-              admin1: place.admin1 || "",
-              country: place.country || "",
-              latitude: place.latitude,
-              longitude: place.longitude
-            });
-          });
-
-          suggestionsEl.appendChild(item);
+        const removeBtn = el("button", "history-remove", "x");
+        removeBtn.type = "button";
+        removeBtn.title = "Remover do histórico";
+        removeBtn.addEventListener("click", (e) => {
+          e.stopPropagation();
+          removeFromHistory(idx);
         });
 
-        suggestionsEl.style.display = "block";
+        chip.appendChild(label);
+        chip.appendChild(removeBtn);
+        historyList.appendChild(chip);
+      });
+    }
+
+    function formatPlaceLabel(place) {
+      return place.admin1 ? `${place.name}, ${place.admin1}` : place.name;
+    }
+
+    function setStatus(text, isError = false) {
+      statusMsg.textContent = text;
+      statusMsg.className = isError ? "error" : "";
+    }
+
+    function isThunderstormCode(code) {
+      return code === 95 || code === 96 || code === 99;
+    }
+
+    function cloudCoverToText(percent) {
+      if (percent <= 15) return "Poucas nuvens";
+      if (percent <= 35) return "Poucas nuvens";
+      if (percent <= 65) return "Nuvens esparsas";
+      if (percent <= 85) return "Muitas nuvens";
+      return "Nublado";
+    }
+
+    function formatConditionText(cloudPercent, weatherCode) {
+      const base = cloudCoverToText(cloudPercent);
+      return isThunderstormCode(weatherCode) ? `${base} com trovoadas` : base;
+    }
+
+    // Média aparada: exclui os 20% menores e 20% maiores valores isolados
+    function trimmedMean(values) {
+      const valid = values.filter((v) => typeof v === "number" && !Number.isNaN(v));
+      if (valid.length === 0) return 0;
+      const sorted = [...valid].sort((a, b) => a - b);
+      const cut = Math.floor(sorted.length * 0.2);
+      const slice = sorted.length - cut * 2 > 0 ? sorted.slice(cut, sorted.length - cut) : sorted;
+      const sum = slice.reduce((acc, v) => acc + v, 0);
+      return sum / slice.length;
+    }
+
+    function parseIsoDate(isoDate) {
+      const [y, m, d] = isoDate.split("-").map(Number);
+      return new Date(y, m - 1, d);
+    }
+
+    function isWeekendDate(isoDate) {
+      const dayOfWeek = parseIsoDate(isoDate).getDay();
+      return dayOfWeek === 0 || dayOfWeek === 6;
+    }
+
+    function formatDateHeader(isoDate) {
+      const dateObj = parseIsoDate(isoDate);
+      const dd = String(dateObj.getDate()).padStart(2, "0");
+      const mm = String(dateObj.getMonth() + 1).padStart(2, "0");
+      return `${dd}/${mm} - ${WEEKDAYS[dateObj.getDay()]}`;
+    }
+
+    function formatRain(mm, prob) {
+      const rainText = !mm || mm < 0.1
+        ? "0.0 mm"
+        : `${mm % 1 === 0 ? mm.toFixed(0) : mm.toFixed(1)} mm`;
+      const probText = typeof prob === "number" && !Number.isNaN(prob)
+        ? `${Math.round(prob)}%`
+        : "-%";
+      return `${rainText} (${probText})`;
+    }
+
+    async function fetchSuggestions(query) {
+      if (query.trim().length < 2) {
+        suggestionsEl.style.display = "none";
+        lastSuggestions = [];
+        return;
       }
 
-      async function fetchForecastData(lat, lon) {
-        const hourlyParams =
-          "temperature_2m,precipitation,precipitation_probability,cloud_cover,wind_gusts_10m,weather_code";
-        const url =
-          `https://api.open-meteo.com/v1/forecast` +
-          `?latitude=${lat}&longitude=${lon}` +
-          `&hourly=${hourlyParams}` +
-          `&models=ecmwf_ifs` +
-          `&forecast_days=15&timezone=auto`;
-
+      try {
+        const url = `https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(
+          query.trim()
+        )}&count=6&language=pt&format=json`;
         const res = await fetch(url);
-        if (!res.ok) {
-          throw new Error(`Falha na API do Open-Meteo (HTTP ${res.status}).`);
-        }
-
+        if (!res.ok) throw new Error("Erro ao buscar cidades");
         const data = await res.json();
-        if (!data.hourly || !Array.isArray(data.hourly.time) || data.hourly.time.length < 24) {
-          throw new Error("A API não retornou dados horários suficientes.");
-        }
+        lastSuggestions = data.results || [];
+        renderSuggestions(lastSuggestions);
+      } catch {
+        suggestionsEl.style.display = "none";
+      }
+    }
 
-        return data;
+    function renderSuggestions(results) {
+      clearEl(suggestionsEl);
+      if (!results.length) {
+        suggestionsEl.style.display = "none";
+        return;
       }
 
-      function processDays(apiData) {
-        const h = apiData.hourly;
-        const byDay = new Map();
+      results.forEach((place) => {
+        const item = el("div", "suggestion-item");
+        const main = el("span", null, place.name);
+        const parts = [place.admin1, place.country].filter(Boolean).join(" - ");
+        const sub = el("span", "suggestion-sub", parts);
+        item.appendChild(main);
+        if (parts) item.appendChild(sub);
 
-        for (let i = 0; i < h.time.length; i++) {
-          const timestamp = h.time[i];
-          const [date, timeStr = "00:00"] = timestamp.split("T");
-          const hour = parseInt(timeStr.slice(0, 2), 10);
-
-          if (!byDay.has(date)) byDay.set(date, []);
-          byDay.get(date).push({
-            hour,
-            timeLabel: `${String(hour).padStart(2, "0")}:00`,
-            temp: h.temperature_2m ? h.temperature_2m[i] : null,
-            rain: h.precipitation ? h.precipitation[i] : 0,
-            rainProb: h.precipitation_probability ? h.precipitation_probability[i] : null,
-            cloud: h.cloud_cover ? h.cloud_cover[i] : 0,
-            gust: h.wind_gusts_10m ? h.wind_gusts_10m[i] : 0,
-            weatherCode: h.weather_code ? h.weather_code[i] : null
+        item.addEventListener("click", () => {
+          selectPlace({
+            name: place.name,
+            admin1: place.admin1 || "",
+            country: place.country || "",
+            latitude: place.latitude,
+            longitude: place.longitude
           });
-        }
+        });
 
-        const days = [];
-        for (const [date, hours] of byDay.entries()) {
-          if (days.length >= 15) break;
+        suggestionsEl.appendChild(item);
+      });
 
-          const temps = hours.map((x) => x.temp).filter((v) => typeof v === "number" && !Number.isNaN(v));
-          const minTemp = temps.length ? Math.round(Math.min(...temps)) : 0;
-          const maxTemp = temps.length ? Math.round(Math.max(...temps)) : 0;
+      suggestionsEl.style.display = "block";
+    }
 
-          const totalRain = hours.reduce((acc, x) => acc + (typeof x.rain === "number" ? x.rain : 0), 0);
-          const probs = hours.map((x) => x.rainProb).filter((v) => typeof v === "number" && !Number.isNaN(v));
-          const maxRainProb = probs.length ? Math.max(...probs) : null;
+    async function fetchForecastData(lat, lon) {
+      const hourlyParams =
+        "temperature_2m,precipitation,precipitation_probability,cloud_cover,wind_gusts_10m,weather_code";
+      const url =
+        `https://api.open-meteo.com/v1/forecast` +
+        `?latitude=${lat}&longitude=${lon}` +
+        `&hourly=${hourlyParams}` +
+        `&models=ecmwf_ifs` +
+        `&forecast_days=15&timezone=auto`;
 
-          const maxGust = Math.round(
-            Math.max(0, ...hours.map((x) => (typeof x.gust === "number" ? x.gust : 0)))
-          );
-
-          // Média aparada diurna (06h às 18h) para descrição de nuvens
-          const daytimeClouds = hours
-            .filter((x) => x.hour >= 6 && x.hour <= 18)
-            .map((x) => x.cloud);
-          const avgCloud = trimmedMean(daytimeClouds.length ? daytimeClouds : hours.map((x) => x.cloud));
-          const hasThunder = hours.some((x) => isThunderstormCode(x.weatherCode));
-          const condition = formatConditionText(avgCloud, hasThunder ? 95 : null);
-
-          days.push({
-            date,
-            dateHeader: formatDateHeader(date),
-            minTemp,
-            maxTemp,
-            condition,
-            totalRain,
-            maxRainProb,
-            maxGust,
-            hours
-          });
-        }
-
-        return days;
+      const res = await fetch(url);
+      if (!res.ok) {
+        throw new Error(`Falha na API do Open-Meteo (HTTP ${res.status}).`);
       }
 
-      function renderForecast(days) {
-        clearEl(forecastList);
-        days.forEach((day) => {
-          const card = el("div", "day-card");
-          card.setAttribute("role", "button");
-          card.setAttribute("tabindex", "0");
+      const data = await res.json();
+      if (!data.hourly || !Array.isArray(data.hourly.time) || data.hourly.time.length < 24) {
+        throw new Error("A API não retornou dados horários suficientes.");
+      }
 
-          const dateEl = el("div", "day-date", day.dateHeader);
-          const summaryEl = el("div", "day-summary");
+      return data;
+    }
 
-          const condEl = el("span", "day-condition", day.condition);
+    function processDays(apiData) {
+      const h = apiData.hourly;
+      const byDay = new Map();
+
+      for (let i = 0; i < h.time.length; i++) {
+        const timestamp = h.time[i];
+        const [date, timeStr = "00:00"] = timestamp.split("T");
+        const hour = parseInt(timeStr.slice(0, 2), 10);
+
+        if (!byDay.has(date)) byDay.set(date, []);
+        byDay.get(date).push({
+          hour,
+          timeLabel: `${String(hour).padStart(2, "0")}:00`,
+          temp: h.temperature_2m ? h.temperature_2m[i] : null,
+          rain: h.precipitation ? h.precipitation[i] : 0,
+          rainProb: h.precipitation_probability ? h.precipitation_probability[i] : null,
+          cloud: h.cloud_cover ? h.cloud_cover[i] : 0,
+          gust: h.wind_gusts_10m ? h.wind_gusts_10m[i] : 0,
+          weatherCode: h.weather_code ? h.weather_code[i] : null
+        });
+      }
+
+      const days = [];
+      for (const [date, hours] of byDay.entries()) {
+        if (days.length >= 15) break;
+
+        const temps = hours.map((x) => x.temp).filter((v) => typeof v === "number" && !Number.isNaN(v));
+        const minTemp = temps.length ? Math.round(Math.min(...temps)) : 0;
+        const maxTemp = temps.length ? Math.round(Math.max(...temps)) : 0;
+
+        const totalRain = hours.reduce((acc, x) => acc + (typeof x.rain === "number" ? x.rain : 0), 0);
+        const probs = hours.map((x) => x.rainProb).filter((v) => typeof v === "number" && !Number.isNaN(v));
+        const maxRainProb = probs.length ? Math.max(...probs) : null;
+
+        const maxGust = Math.round(
+          Math.max(0, ...hours.map((x) => (typeof x.gust === "number" ? x.gust : 0)))
+        );
+
+        // Média aparada diurna (06h às 18h) para descrição de nuvens
+        const daytimeClouds = hours
+          .filter((x) => x.hour >= 6 && x.hour <= 18)
+          .map((x) => x.cloud);
+        const avgCloud = trimmedMean(daytimeClouds.length ? daytimeClouds : hours.map((x) => x.cloud));
+        const hasThunder = hours.some((x) => isThunderstormCode(x.weatherCode));
+        const condition = formatConditionText(avgCloud, hasThunder ? 95 : null);
+
+        days.push({
+          date,
+          dateHeader: formatDateHeader(date),
+          isWeekend: isWeekendDate(date),
+          minTemp,
+          maxTemp,
+          condition,
+          totalRain,
+          maxRainProb,
+          maxGust,
+          hours
+        });
+      }
+
+      return days;
+    }
+
+    function renderForecast(days) {
+      clearEl(forecastList);
+      days.forEach((day) => {
+        const card = el("div", "day-card");
+        card.setAttribute("role", "button");
+        card.setAttribute("tabindex", "0");
+
+        const dateEl = el("div", "day-date", day.dateHeader);
+        if (day.isWeekend) {
+          dateEl.style.color = "#ff894c";
+        }
+
+        const summaryEl = el("div", "day-summary");
+
+        const condEl = el("span", "day-condition", day.condition);
+        condEl.title = "Nebulosidade";
+
+        const tempEl = el("span", "day-temp", `${day.minTemp}° a ${day.maxTemp}°`);
+        tempEl.title = "temperaturas";
+
+        const rainEl = el("span", "day-rain", formatRain(day.totalRain, day.maxRainProb));
+        rainEl.title = "Chuva acumulada (probabilidade)";
+
+        const gustEl = el("span", "day-gust", `Rajadas: ${day.maxGust} km/h`);
+        gustEl.title = "Rajadas de vento";
+
+        summaryEl.appendChild(condEl);
+        summaryEl.appendChild(tempEl);
+        summaryEl.appendChild(rainEl);
+        summaryEl.appendChild(gustEl);
+
+        card.appendChild(dateEl);
+        card.appendChild(summaryEl);
+
+        card.addEventListener("click", () => openModal(day));
+        card.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            openModal(day);
+          }
+        });
+
+        forecastList.appendChild(card);
+      });
+    }
+
+    function openModal(day) {
+      modalTitle.textContent = `${day.dateHeader}`;
+      modalTitle.style.color = day.isWeekend ? "#ff894c" : "";
+      clearEl(modalBody);
+
+      const nowParts = getNowInTimezone(currentTimezone);
+
+      PERIODS.forEach((period) => {
+        const items = day.hours.filter((h) => h.hour >= period.start && h.hour <= period.end);
+        if (items.length === 0) return;
+
+        const group = el("div", "period-group");
+        group.appendChild(el("div", "period-title", period.label));
+
+        items.forEach((h) => {
+          const isCurrentHour = day.date === nowParts.date && h.hour === nowParts.hour;
+          const card = el("div", isCurrentHour ? "hour-card current-hour" : "hour-card");
+          card.appendChild(el("div", "hour-time", h.timeLabel));
+
+          const summary = el("div", "hour-summary");
+          const cond = formatConditionText(h.cloud, h.weatherCode);
+          const tempStr = typeof h.temp === "number" && !Number.isNaN(h.temp) ? `${Math.round(h.temp)}°` : "-";
+          const gustStr = `Rajadas: ${Math.round(h.gust || 0)} km/h`;
+
+          const condEl = el("span", "day-condition", cond);
           condEl.title = "Nebulosidade";
 
-          const tempEl = el("span", "day-temp", `${day.minTemp}° a ${day.maxTemp}°`);
+          const tempEl = el("span", "day-temp", tempStr);
           tempEl.title = "temperaturas";
 
-          const rainEl = el("span", "day-rain", formatRain(day.totalRain, day.maxRainProb));
+          const rainEl = el("span", "day-rain", formatRain(h.rain, h.rainProb));
           rainEl.title = "Chuva acumulada (probabilidade)";
 
-          const gustEl = el("span", "day-gust", `Rajadas: ${day.maxGust} km/h`);
+          const gustEl = el("span", "day-gust", gustStr);
           gustEl.title = "Rajadas de vento";
 
-          summaryEl.appendChild(condEl);
-          summaryEl.appendChild(tempEl);
-          summaryEl.appendChild(rainEl);
-          summaryEl.appendChild(gustEl);
+          summary.appendChild(condEl);
+          summary.appendChild(tempEl);
+          summary.appendChild(rainEl);
+          summary.appendChild(gustEl);
 
-          card.appendChild(dateEl);
-          card.appendChild(summaryEl);
-
-          card.addEventListener("click", () => openModal(day));
-          card.addEventListener("keydown", (e) => {
-            if (e.key === "Enter" || e.key === " ") {
-              e.preventDefault();
-              openModal(day);
-            }
-          });
-
-          forecastList.appendChild(card);
-        });
-      }
-
-      function openModal(day) {
-        modalTitle.textContent = `${day.dateHeader}`;
-        clearEl(modalBody);
-
-        const nowParts = getNowInTimezone(currentTimezone);
-
-        PERIODS.forEach((period) => {
-          const items = day.hours.filter((h) => h.hour >= period.start && h.hour <= period.end);
-          if (items.length === 0) return;
-
-          const group = el("div", "period-group");
-          group.appendChild(el("div", "period-title", period.label));
-
-          items.forEach((h) => {
-            const isCurrentHour = day.date === nowParts.date && h.hour === nowParts.hour;
-            const card = el("div", isCurrentHour ? "hour-card current-hour" : "hour-card");
-            card.appendChild(el("div", "hour-time", h.timeLabel));
-
-            const summary = el("div", "hour-summary");
-            const cond = formatConditionText(h.cloud, h.weatherCode);
-            const tempStr = typeof h.temp === "number" && !Number.isNaN(h.temp) ? `${Math.round(h.temp)}°` : "-";
-            const gustStr = `Rajadas: ${Math.round(h.gust || 0)} km/h`;
-
-            const condEl = el("span", "day-condition", cond);
-            condEl.title = "Nebulosidade";
-
-            const tempEl = el("span", "day-temp", tempStr);
-            tempEl.title = "temperaturas";
-
-            const rainEl = el("span", "day-rain", formatRain(h.rain, h.rainProb));
-            rainEl.title = "Chuva acumulada (probabilidade)";
-
-            const gustEl = el("span", "day-gust", gustStr);
-            gustEl.title = "Rajadas de vento";
-
-            summary.appendChild(condEl);
-            summary.appendChild(tempEl);
-            summary.appendChild(rainEl);
-            summary.appendChild(gustEl);
-
-            card.appendChild(summary);
-            group.appendChild(card);
-          });
-
-          modalBody.appendChild(group);
+          card.appendChild(summary);
+          group.appendChild(card);
         });
 
-        modalOverlay.classList.add("open");
-      }
+        modalBody.appendChild(group);
+      });
 
-      function closeModal() {
-        modalOverlay.classList.remove("open");
-      }
+      modalOverlay.classList.add("open");
+    }
 
-      async function selectPlace(place) {
+    function closeModal() {
+      modalOverlay.classList.remove("open");
+    }
+
+    async function selectPlace(place) {
+      suggestionsEl.style.display = "none";
+      locationTitle.textContent = [place.name, place.admin1, place.country]
+        .filter(Boolean)
+        .join(", ");
+      setStatus("Carregando previsão...");
+      clearEl(forecastList);
+
+      try {
+        const data = await fetchForecastData(place.latitude, place.longitude);
+        currentTimezone = data.timezone || null;
+        currentDaysData = processDays(data);
+        addToHistory(place);
+        searchInput.value = "";
+        lastSuggestions = [];
+        setStatus(`Exibindo ${currentDaysData.length} dias. Clique em um dia para ver hora a hora.`);
+        renderForecast(currentDaysData);
+      } catch (err) {
+        setStatus(err.message || "Erro ao carregar previsão.", true);
+      }
+    }
+
+    // Eventos
+    searchInput.addEventListener("input", () => {
+      clearTimeout(debounceTimer);
+      debounceTimer = setTimeout(() => fetchSuggestions(searchInput.value), 300);
+    });
+
+    searchBtn.addEventListener("click", () => {
+      if (lastSuggestions.length > 0) {
+        const first = lastSuggestions[0];
+        selectPlace({
+          name: first.name,
+          admin1: first.admin1 || "",
+          country: first.country || "",
+          latitude: first.latitude,
+          longitude: first.longitude
+        });
+      } else {
+        fetchSuggestions(searchInput.value);
+      }
+    });
+
+    searchInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        searchBtn.click();
+      }
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!e.target.closest(".search-box")) {
         suggestionsEl.style.display = "none";
-        locationTitle.textContent = [place.name, place.admin1, place.country]
-          .filter(Boolean)
-          .join(", ");
-        setStatus("Carregando previsão...");
-        clearEl(forecastList);
-
-        try {
-          const data = await fetchForecastData(place.latitude, place.longitude);
-          currentTimezone = data.timezone || null;
-          currentDaysData = processDays(data);
-          addToHistory(place);
-          searchInput.value = "";
-          lastSuggestions = [];
-          setStatus(`Exibindo ${currentDaysData.length} dias. Clique em um dia para ver hora a hora.`);
-          renderForecast(currentDaysData);
-        } catch (err) {
-          setStatus(err.message || "Erro ao carregar previsão.", true);
-        }
       }
+    });
 
-      // Eventos
-      searchInput.addEventListener("input", () => {
-        clearTimeout(debounceTimer);
-        debounceTimer = setTimeout(() => fetchSuggestions(searchInput.value), 300);
-      });
-
-      searchBtn.addEventListener("click", () => {
-        if (lastSuggestions.length > 0) {
-          const first = lastSuggestions[0];
-          selectPlace({
-            name: first.name,
-            admin1: first.admin1 || "",
-            country: first.country || "",
-            latitude: first.latitude,
-            longitude: first.longitude
-          });
-        } else {
-          fetchSuggestions(searchInput.value);
-        }
-      });
-
-      searchInput.addEventListener("keydown", (e) => {
-        if (e.key === "Enter") {
-          e.preventDefault();
-          searchBtn.click();
-        }
-      });
-
-      document.addEventListener("click", (e) => {
-        if (!e.target.closest(".search-box")) {
-          suggestionsEl.style.display = "none";
-        }
-      });
-
-      clearHistoryBtn.addEventListener("click", () => {
-        saveHistory([]);
-        renderHistory();
-      });
-
-      modalClose.addEventListener("click", closeModal);
-      modalOverlay.addEventListener("click", (e) => {
-        if (e.target === modalOverlay) closeModal();
-      });
-      document.addEventListener("keydown", (e) => {
-        if (e.key === "Escape") closeModal();
-      });
-
-      // Inicialização
+    clearHistoryBtn.addEventListener("click", () => {
+      saveHistory([]);
       renderHistory();
+    });
+
+    modalClose.addEventListener("click", closeModal);
+    modalOverlay.addEventListener("click", (e) => {
+      if (e.target === modalOverlay) closeModal();
+    });
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") closeModal();
+    });
+
+    // Inicialização
+    renderHistory();
   </script>
-
-
-
 </body>
 </html>
